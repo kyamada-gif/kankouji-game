@@ -115,7 +115,8 @@ export function Diagram({ method, flow, dispatchTo, highlight, selectedLayer, on
     <svg viewBox={`0 0 ${VIEW_W} ${VIEW_H}`} className="ind-svg" role="img" aria-label="多重下請け構造の図">
       <Defs />
       <defs>
-        {[...FLOWS.map((f) => f.color), NG, OK].map((c) => (
+        {/* 同じ色の矢印は1つでよい（重複すると React が警告する） */}
+        {[...new Set([...FLOWS.map((f) => f.color), NG, OK])].map((c) => (
           <marker key={c} id={`arrow-${c.slice(1)}`} viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse">
             <path d="M0 0 L10 5 L0 10 z" fill={c} />
           </marker>

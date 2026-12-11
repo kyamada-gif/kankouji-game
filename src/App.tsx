@@ -20,7 +20,7 @@ import type { OverviewEntry } from "./learn/OverviewActions";
 import { overviewNext, overviewSteps } from "./learn/OverviewActions";
 import { loadIntroSeen, saveIntroSeen } from "./learn/intros";
 import { accessFor } from "./learn/unlock";
-import { Coach, FreeCard, SideCoach, SideFree } from "./learn/Coach";
+import { SideCoach, SideFree } from "./learn/Coach";
 import { RoleQuiz } from "./components/RoleQuiz";
 import type { QuizResult } from "./learn/quiz";
 import { quizKey, quizRoles } from "./learn/quiz";
@@ -37,7 +37,7 @@ import {
   isPassed,
 } from "./overview/engine";
 import { loadProgress, saveProgress } from "./overview/progress";
-import { MISSIONS, TEST } from "./overview/content";
+import { MISSIONS } from "./overview/content";
 
 const OVERRIDE_KEY = "kankouji:hotspots";
 
@@ -85,15 +85,10 @@ const OV_NAMES = {
   result: "確認テストの結果",
 };
 
-// 開発用：URL に ?edit を付けると、位置編集を出し、確認テストを演習の前でも開ける
+// 開発用：URL に ?edit を付けると、危険探しの位置編集を出す
 const EDIT_ALLOWED =
   typeof window !== "undefined" &&
   new URLSearchParams(window.location.search).has("edit");
-
-// 章のガイドを右の列の一番上に出す（1章と同じ）。URL に ?coach=float を付けると、前の左下のポップアップに戻る
-const GUIDE_RIGHT =
-  typeof window === "undefined" ||
-  new URLSearchParams(window.location.search).get("coach") !== "float";
 
 export default function App() {
   const [screen, setScreen] = useState<Screen>("home");
@@ -129,10 +124,7 @@ export default function App() {
 
   // 「1. 全体像」（演習と確認テスト）
   const [ov, setOv] = useState(() => initState(loadProgress()));
-  // ?demo=helmet（見た目の確認用）のときは、本当の進み具合を上書きしない
-  useEffect(() => {
-    if (new URLSearchParams(window.location.search).get("demo") !== "helmet") saveProgress(ov.progress);
-  }, [ov.progress]);
+  useEffect(() => saveProgress(ov.progress), [ov.progress]);
 
   const openOverview = (go: (s: OvState) => OvState) => {
     setTour(null);
@@ -163,7 +155,6 @@ export default function App() {
   };
   const overviewEntry: OverviewEntry = {
     progress: ov.progress,
-    unlocked: EDIT_ALLOWED,
     onGuide: () => startChapter(0),
     onFree: () => openOverview(goFree),
     onPractice: () => openOverview(goPractice),
@@ -302,7 +293,7 @@ export default function App() {
     }
   };
 
-  const sideGuide = !GUIDE_RIGHT ? null : tour ? (
+  const sideGuide = tour ? (
     <SideCoach
       chapter={tour.chapter}
       step={tour.step}
@@ -365,7 +356,7 @@ export default function App() {
                 )}
                 {ov.mode === "test" && (
                   <span className="where-count">
-                    {ov.qi + 1} / {TEST.length} 問目
+                    {ov.qi + 1} / {ov.tests.length} 問目
                   </span>
                 )}
               </div>
@@ -617,25 +608,6 @@ export default function App() {
         </>
       )}
 
-      {!GUIDE_RIGHT &&
-        (screen === "site" || screen === "industry") &&
-        (tour ? (
-          <Coach
-            chapter={tour.chapter}
-            step={tour.step}
-            lifted={screen === "site"}
-            onStep={(i) => goStep(tour.chapter, i)}
-            onFinish={() => finishChapter(tour.chapter)}
-          />
-        ) : (
-          current !== null && (
-            <FreeCard
-              chapter={current}
-              lifted={screen === "site"}
-              onGuide={() => goStep(current, 0)}
-            />
-          )
-        ))}
     </div>
   );
 }

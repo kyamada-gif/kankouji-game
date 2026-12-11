@@ -276,7 +276,6 @@ export function IndustryPanel({ state, method, onChange, onUsage, simple = false
         <p className="summary">
           建物は、たくさんの会社が「上から下へ」仕事を渡していくことでできています。その中で、あなた（青い印）がどこにいるかを見ていきましょう。
         </p>
-        <p className="howto">図の段や会社を押すと、ここに説明が出ます。</p>
       </aside>
     );
   return (

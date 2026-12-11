@@ -2016,9 +2016,9 @@ button.primary {
     padding: 16px;
   }
 
-  /* 狭い画面では、今の章の名前だけ出す */
-  .home-track li:not(.is-now) .home-track-label {
-    visibility: hidden;
+  /* 狭い画面では章の名前を出さない（今の章の名前は「続きから」に出ている） */
+  .home-track-label {
+    display: none;
   }
 
   .home-track-mark {
@@ -2053,6 +2053,25 @@ button.primary {
 @media (max-width: 640px) {
   .home {
     padding: 16px;
+  }
+
+  /* 狭い画面では、ガイドの進み具合は「3 / 9」の数字だけにする */
+  .topbar .where-bar {
+    display: none;
+  }
+
+  /* 業界の図は小さくなりすぎないよう幅を保ち、横にスクロールして見る */
+  .ind-canvas {
+    height: auto;
+  }
+
+  .ind-svg {
+    width: 820px;
+    height: auto;
+  }
+
+  .topbar {
+    gap: 12px;
   }
 }
 
@@ -2270,97 +2289,32 @@ button.primary {
 }
 
 /* ---------- ガイド ---------- */
-.coach {
-  position: fixed;
-  left: 16px;
-  bottom: 16px;
-  z-index: 10;
-  width: min(380px, calc(100vw - 32px));
-  padding: 12px 16px 14px;
-  border-radius: 12px;
-  background: #14171a;
-  color: #f1efe9;
-  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
 }
 
-.coach.is-lifted {
-  bottom: 100px;
 }
 
-.coach header {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  font-size: 12px;
 }
 
-.coach-ch {
-  font-weight: 700;
-  color: var(--accent);
 }
 
-.coach-count {
-  color: #b4b2ab;
-  font-variant-numeric: tabular-nums;
 }
 
-.coach-close {
-  margin-left: auto;
-  width: 28px;
-  height: 28px;
-  border: 0;
-  border-radius: 6px;
-  background: rgba(255, 255, 255, 0.1);
-  color: #fff;
-  font-size: 16px;
 }
 
-.coach-dots {
-  display: flex;
-  gap: 4px;
-  margin: 8px 0 6px;
 }
 
-.coach-dots i {
-  flex: 1;
-  height: 4px;
-  border-radius: 2px;
-  background: rgba(255, 255, 255, 0.18);
 }
 
-.coach-dots i.on {
-  background: var(--accent);
 }
 
-.coach h3 {
-  margin: 4px 0 4px;
-  font-size: 17px;
 }
 
-.coach p {
-  margin: 0 0 12px;
-  font-size: 14px;
-  line-height: 1.65;
-  color: #e4e2dc;
 }
 
-.coach footer {
-  display: flex;
-  justify-content: space-between;
-  gap: 8px;
 }
 
-.coach footer button:not(.primary) {
-  padding: 8px 12px;
-  border: 1px solid rgba(255, 255, 255, 0.25);
-  border-radius: 8px;
-  background: none;
-  color: #f1efe9;
-  font-size: 13.5px;
 }
 
-.coach footer button:disabled {
-  opacity: 0.35;
 }
 
 .crumb {
@@ -2601,8 +2555,9 @@ button.primary {
 
 .where {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 12px;
+  gap: 8px 12px;
   min-width: 0;
 }
 
@@ -2656,10 +2611,6 @@ button.ghost:disabled {
   opacity: 0.35;
 }
 
-.coach-next {
-  margin: 0 !important;
-  font-size: 12px !important;
-  color: #b4b2ab !important;
 }
 
 .home-note {

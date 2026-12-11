@@ -5,8 +5,6 @@ import type { Progress } from '../overview/progress';
 
 export interface OverviewEntry {
   progress: Progress;
-  /** 演習の前でも確認テストを開けるか（開発用） */
-  unlocked: boolean;
   onGuide: () => void;
   onFree: () => void;
   onPractice: () => void;
@@ -25,7 +23,7 @@ export interface OverviewStep {
 }
 
 /** 「1. 全体像」の3段階（ガイド → 演習 → 確認テスト）と、それぞれの状態 */
-export function overviewSteps({ progress: p, unlocked, onGuide, onPractice, onTest }: OverviewEntry): OverviewStep[] {
+export function overviewSteps({ progress: p, onGuide, onPractice, onTest }: OverviewEntry): OverviewStep[] {
   const n = p.cleared.length;
   const all = allCleared(p);
   const passed = isPassed(p);
@@ -47,7 +45,7 @@ export function overviewSteps({ progress: p, unlocked, onGuide, onPractice, onTe
       label: '確認テスト',
       note: `合格 ${p.passes} / ${CLEAR_PASSES} 回`,
       count: p.passes && !passed ? `${p.passes}/${CLEAR_PASSES}` : undefined,
-      state: passed ? 'done' : all ? 'now' : unlocked ? 'todo' : 'locked',
+      state: passed ? 'done' : all ? 'now' : 'locked',
       go: onTest,
     },
   ];

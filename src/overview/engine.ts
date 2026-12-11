@@ -2,7 +2,7 @@ import type { Mission, TestItem } from './content';
 import { CLEAR_PASSES, LESSON_MISSION, MISSIONS, PASS, TEST } from './content';
 import { GUIDE } from './guide';
 import type { Edge, Flow, Method, NodeId } from './map';
-import { SCENE_REWIRE, key, name, pairText } from './map';
+import { SCENE_REWIRE, ends, key, name, pairText } from './map';
 import type { Progress } from './progress';
 
 /** 「1. 全体像」の状態と、操作・判定。画面には依存しない（State を受け取り、新しい State を返す） */
@@ -226,8 +226,12 @@ export function pickNode(s: OvState, id: NodeId): OvState {
     switch (m.kind) {
       case 'rewire':
         return addWire(s, id, SCENE_REWIRE);
-      case 'draw':
-        return addWire(s, id, []);
+      case 'draw': {
+        const next = addWire(s, id, []);
+        // 順にたどる問題は、引いた線の行き先を次の出発点にする（同じ会社を2回押さなくてよい）
+        const drew = wiresOf(next.ops).add.length > wiresOf(s.ops).add.length;
+        return m.chain && drew ? { ...next, start: id } : next;
+      }
       case 'slots':
         return picked(s.picks.length >= m.slots.length ? [id] : [...s.picks, id]);
       case 'point':
@@ -259,6 +263,12 @@ export function pickLine(s: OvState, k: string, added: boolean): OvState {
 export function undo(s: OvState): OvState {
   const m = current(s);
   if (m.reasons && s.reason !== null) return { ...s, reason: null, result: null };
+  if (m.kind === 'draw' && m.chain && s.ops.length) {
+    // 最後の線を消し、その線の出発点から引き直せるようにする
+    const add = wiresOf(s.ops).add;
+    const last = add[add.length - 1];
+    return { ...s, ops: s.ops.slice(0, -1), start: last ? ends(last)[0] : null, result: null };
+  }
   if (m.kind === 'rewire' || m.kind === 'draw') return s.start ? { ...s, start: null } : { ...s, ops: s.ops.slice(0, -1), result: null };
   if (m.kind === 'line') return { ...s, line: null, result: null };
   return { ...s, picks: s.picks.slice(0, -1), result: null };

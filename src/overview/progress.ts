@@ -42,9 +42,6 @@ export function parseProgress(json: string | null): Progress {
 }
 
 export function loadProgress(): Progress {
-  // 見た目の確認用：URL に ?demo=helmet を付けると、1章をクリアした状態で開く（保存はしない）
-  if (typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('demo') === 'helmet')
-    return { cleared: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10], found: {}, best: 100, passes: 3, seen: true, learned: true, howto: true };
   try {
     return parseProgress(localStorage.getItem(KEY));
   } catch {

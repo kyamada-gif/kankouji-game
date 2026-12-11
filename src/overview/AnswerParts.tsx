@@ -1,7 +1,7 @@
 import type { Mission, TestItem } from './content';
 import type { OvState } from './engine';
 import { pickReason, wiresOf } from './engine';
-import { ends, name, pairText } from './map';
+import { name, pairText } from './map';
 import type { Act } from './OverviewView';
 
 function picksText(s: OvState, m: Mission | TestItem) {
@@ -60,7 +60,7 @@ function DrawSlots({ s, labels }: { s: OvState; labels: string[] }) {
 function chainText(s: OvState) {
   const add = wiresOf(s.ops).add;
   const lines = add.map((k, i) => `${i + 1}本目：${pairText(k)}`);
-  const from = s.start ? name(s.start) : add.length ? name(ends(add[add.length - 1])[1]) : null;
+  const from = s.start ? name(s.start) : null;
   const next = add.length + 1;
   lines.push(from ? `${next}本目：${from} → ？` : `${next}本目：？ → ？`);
   return lines.join('\n');
