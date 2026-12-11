@@ -17,9 +17,10 @@ interface Props {
   s: OvState;
   act: Act;
   onHome: () => void;
-  /** 合格した後に進む、次の章 */
+  /** 間違えた問題を、その問題が出た章の演習で見直す */
+  onReview: (chapter: number, mi: number) => void;
   /** 次の章。最後の章なら null */
-  next: { title: string; go: () => void } | null;
+  next: { title: string; label?: string; go: () => void } | null;
 }
 
 /** 見本の動きの時計。ステップが変わると 0 に戻る */
@@ -132,7 +133,7 @@ function MapControls({ s, act }: { s: OvState; act: Act }) {
 }
 
 /** 章のマップ：使い方ガイド・自由に触る（1章のみ）・演習・確認テスト */
-export function OverviewView({ s, act, onHome, next }: Props) {
+export function OverviewView({ s, act, onHome, onReview, next }: Props) {
   const t = useClock(s.mode === 'guide' && !s.stepOk && !s.course.guide[s.step].last, s.step);
   const guide = s.mode === 'guide' ? guideView(s.course.guide, s.step, t, s.stepOk, s.stepCount) : null;
   const top = useRef<HTMLElement>(null);
@@ -145,18 +146,21 @@ export function OverviewView({ s, act, onHome, next }: Props) {
   if (s.mode === 'result')
     return (
       <main className="ov ov-result" ref={top}>
-        <ResultView s={s} onMission={(i) => act((c) => goMission(c, i))} onRetry={() => act(goTest)} onHome={onHome} next={next} />
+        <ResultView s={s} onMission={(ch, i) => (ch === s.course.chapter ? act((c) => goMission(c, i)) : onReview(ch, i))} onRetry={() => act(goTest)} onHome={onHome} next={next} />
       </main>
     );
 
-  const lines = linesOf(s, guide);
+  // 総合テストは、問題が出た章のマップを出す
+  const from = s.mode === 'test' ? s.tests[s.qi].from : undefined;
+  const map = from ? { ...s, course: from } : s;
+  const lines = linesOf(map, guide);
   return (
     <main className="ov" ref={top}>
       <section className="ov-main" aria-label="会社のマップ">
         <div className="ov-controls">
           <MapControls s={s} act={act} />
         </div>
-        <MapBoard s={s} guide={guide} lines={lines} onNode={(id) => act((c) => pickNode(c, id))} onLine={(k, added) => act((c) => pickLine(c, k, added))} />
+        <MapBoard s={map} guide={guide} lines={lines} onNode={(id) => act((c) => pickNode(c, id))} onLine={(k, added) => act((c) => pickLine(c, k, added))} />
       </section>
       <aside className="ov-aside">
         {s.mode === 'guide' && guide && <GuidePanel s={s} act={act} view={guide} onPractice={() => act(goPractice)} onFree={() => act(goFree)} />}

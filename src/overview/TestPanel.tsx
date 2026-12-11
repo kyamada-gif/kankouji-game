@@ -13,6 +13,11 @@ export function TestPanel({ s, act, item }: { s: OvState; act: Act; item: TestIt
       <Chips count={s.tests.length} current={s.qi} done={done} doneLabel="回答済み" onPick={(i) => act((c) => goQuestion(c, i))} />
       <div>
         <h2>問題 {s.qi + 1}</h2>
+        {item.from && (
+          <p className="ov-theme">
+            {item.from.chapter + 1}章 {item.from.title}のマップ
+          </p>
+        )}
         <p className="ov-q">{item.q}</p>
       </div>
       <div className="ov-answer">

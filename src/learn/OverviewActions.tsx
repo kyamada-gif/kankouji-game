@@ -1,5 +1,5 @@
 import type { Course } from '../overview/content';
-import { CLEAR_PASSES } from '../overview/content';
+import { passesOf } from '../overview/content';
 import { allCleared, isPassed } from '../overview/engine';
 import type { Progress } from '../overview/progress';
 
@@ -37,7 +37,8 @@ export function overviewSteps(e: OverviewEntry): OverviewStep[] {
   const total = course.missions.length;
   const n = p.cleared.length;
   const all = allCleared(p, course);
-  const passed = isPassed(p);
+  const passed = isPassed(p, course);
+  const need = passesOf(course);
   const guideDone = e.guideDone || n > 0;
   return [
     { label: e.guideLabel, note: e.guideNote, state: guideDone ? 'done' : 'now', go: e.onGuide },
@@ -49,8 +50,8 @@ export function overviewSteps(e: OverviewEntry): OverviewStep[] {
     },
     {
       label: '確認テスト',
-      note: `合格 ${p.passes} / ${CLEAR_PASSES} 回`,
-      count: p.passes && !passed ? `${p.passes}/${CLEAR_PASSES}` : undefined,
+      note: `合格 ${p.passes} / ${need} 回`,
+      count: p.passes && !passed ? `${p.passes}/${need}` : undefined,
       state: passed ? 'done' : all ? 'now' : 'locked',
       go: e.onTest,
     },
@@ -63,6 +64,7 @@ export function overviewNext(e: OverviewEntry) {
   const total = e.course.missions.length;
   const n = p.cleared.length;
   const now = overviewSteps(e).findIndex((s) => s.state === 'now');
+  const need = passesOf(e.course);
   if (now === 0) return { what: e.guideLabel, text: e.guideText, label: e.guideButton, go: e.onGuide };
   if (now === 1)
     return n
@@ -70,8 +72,8 @@ export function overviewNext(e: OverviewEntry) {
       : { what: '演習', text: `手がかりを集めながら、${total}問を解きます。`, label: '演習を始める', go: e.onPractice };
   return {
     what: '確認テスト',
-    text: `ヒントなしで5問。80点で合格、${CLEAR_PASSES}回合格でクリアです。`,
-    label: p.passes ? `確認テストを受ける（合格 ${p.passes}/${CLEAR_PASSES}）` : '確認テストを受ける',
+    text: `ヒントなしで5問。80点で合格、${need}回合格でクリアです。`,
+    label: p.passes ? `確認テストを受ける（合格 ${p.passes}/${need}）` : '確認テストを受ける',
     go: e.onTest,
   };
 }

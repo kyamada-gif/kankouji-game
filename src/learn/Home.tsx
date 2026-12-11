@@ -14,6 +14,8 @@ interface Props {
   /** 章の入口。まず「はじめに」を出す */
   onIntro: (chapter: number) => void;
   onScreen: (name: ScreenName) => void;
+  /** 総合テスト。open は全部の章をクリアしたか */
+  final: { open: boolean; passed: boolean; best: number | null; count: number; go: () => void };
 }
 
 interface StepLink {
@@ -49,7 +51,7 @@ const SCREENS: { name: ScreenName; desc: string }[] = [
  * ホーム。上に「次にやること」を1つだけ大きく出し、その下に全体の道のりを順番どおり並べる。
  * 黄色のボタンは画面に1つだけ。ほかの入口は小さなリンクにする。
  */
-export function Home({ done, entries, onStart, onIntro, onScreen }: Props) {
+export function Home({ done, entries, onStart, onIntro, onScreen, final }: Props) {
   const next = CHAPTERS.findIndex((c) => !done.has(c.id));
   const firstVisit = done.size === 0 && !!entries[0] && overviewSteps(entries[0])[0].state === 'now';
 
@@ -72,20 +74,25 @@ export function Home({ done, entries, onStart, onIntro, onScreen }: Props) {
     return { c, i, isDone, links, mastered: links.every((l) => l.state === 'done') };
   });
 
-  // 続きから：今の章の、次にやる段階へ直接行く
+  // 続きから：今の章の、次にやる段階へ直接行く。全部の章を終えたら総合テスト
+  const finalNow = final.open && !final.passed;
   const lead =
     next >= 0 && entries[next]
-      ? { no: next + 1, title: CHAPTERS[next].title, ...overviewNext(entries[next]) }
+      ? { head: `${next + 1}. ${CHAPTERS[next].title}`, ...overviewNext(entries[next]) }
       : next > 0
         ? {
-            no: next + 1,
-            title: CHAPTERS[next].title,
+            head: `${next + 1}. ${CHAPTERS[next].title}`,
             what: 'ガイド',
-            text: CHAPTERS[next].summary,
             label: `ガイドで見る（${CHAPTERS[next].steps.length}ステップ ・ 約${CHAPTERS[next].minutes}分）`,
             go: () => onStart(next),
           }
-        : null;
+        : finalNow
+          ? { head: '総合テスト', what: `全部の章から${final.count}問`, label: final.best === null ? '総合テストを受ける' : '総合テストをもう一度受ける', go: final.go }
+          : null;
+  const finalMark = final.passed ? <Helmet /> : '★';
+  const finalDesc = final.open
+    ? `全部の章から${final.count}問。ヒントなしで、80点で合格です。`
+    : '全部の章をクリアすると受けられます。章をまたいで、全部の章から出題します。';
 
   return (
     <div className="home">
@@ -109,12 +116,23 @@ export function Home({ done, entries, onStart, onIntro, onScreen }: Props) {
               </button>
             </li>
           ))}
-          <li className="is-later">
-            <span className="home-track-mark" aria-hidden="true">
-              ★
-            </span>
-            <span className="home-track-label">総合テスト</span>
-          </li>
+          {final.open ? (
+            <li className={[final.passed ? 'is-done is-mastered' : '', finalNow ? 'is-now' : ''].join(' ')}>
+              <button type="button" onClick={final.go} title="総合テスト" aria-current={finalNow ? 'step' : undefined}>
+                <span className="home-track-mark" aria-hidden="true">
+                  {finalMark}
+                </span>
+                <span className="home-track-label">総合テスト</span>
+              </button>
+            </li>
+          ) : (
+            <li className="is-later">
+              <span className="home-track-mark" aria-hidden="true">
+                ★
+              </span>
+              <span className="home-track-label">総合テスト</span>
+            </li>
+          )}
         </ol>
 
         <div className="home-continue">
@@ -123,9 +141,7 @@ export function Home({ done, entries, onStart, onIntro, onScreen }: Props) {
               <div>
                 <p className="eyebrow">{firstVisit ? 'まずはここから' : '続きから'}</p>
                 <p className="home-continue-what">
-                  <strong>
-                    {lead.no}. {lead.title}
-                  </strong>
+                  <strong>{lead.head}</strong>
                   <span>{firstVisit ? 'はじめに・使い方ガイド' : lead.what}</span>
                 </p>
               </div>
@@ -135,10 +151,10 @@ export function Home({ done, entries, onStart, onIntro, onScreen }: Props) {
             </>
           ) : (
             <div>
-              <p className="eyebrow">ぜんぶ見終わりました</p>
+              <p className="eyebrow">ぜんぶ終わりました</p>
               <p className="home-continue-what">
                 <strong>お疲れさまでした</strong>
-                <span>見直したい章を、下の一覧から選べます。</span>
+                <span>見直したい章や、総合テストを、下の一覧から選べます。</span>
               </p>
             </div>
           )}
@@ -173,18 +189,40 @@ export function Home({ done, entries, onStart, onIntro, onScreen }: Props) {
             </li>
           );
         })}
-        <li className="is-later">
-          <div className="path-main">
-            <span className="path-thumb" aria-hidden="true" />
-            <span className="path-no" aria-hidden="true">
-              ★
-            </span>
-            <span className="path-body">
-              <strong>総合テスト（準備中）</strong>
-              <span>全部の章を終えたあとに、章をまたいだ問題を解きます。</span>
-            </span>
-          </div>
-        </li>
+        {final.open ? (
+          <li aria-current={finalNow ? 'step' : undefined} className={[final.passed ? 'is-done is-mastered' : '', finalNow ? 'is-next' : ''].join(' ')}>
+            <button type="button" className="path-main" onClick={final.go}>
+              <span className="path-thumb" aria-hidden="true" />
+              <span className="path-no" aria-hidden="true" title={final.passed ? '総合テストに合格' : undefined}>
+                {finalMark}
+              </span>
+              <span className="path-body">
+                <strong>
+                  総合テスト
+                  {final.passed && <span className="sr-only">（合格）</span>}
+                </strong>
+                <span>{finalDesc}</span>
+              </span>
+            </button>
+            <StepLinks
+              title="総合テスト"
+              links={[{ label: final.best === null ? '総合テスト' : `総合テスト 最高 ${final.best}点`, state: final.passed ? 'done' : 'now', go: final.go }]}
+            />
+          </li>
+        ) : (
+          <li className="is-later">
+            <div className="path-main">
+              <span className="path-thumb" aria-hidden="true" />
+              <span className="path-no" aria-hidden="true">
+                ★
+              </span>
+              <span className="path-body">
+                <strong>総合テスト</strong>
+                <span>{finalDesc}</span>
+              </span>
+            </div>
+          </li>
+        )}
       </ol>
 
       <details className="screen-pick">

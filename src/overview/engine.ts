@@ -1,5 +1,5 @@
 import type { Course, Mission, TestItem } from './content';
-import { CLEAR_PASSES, PASS } from './content';
+import { PASS, passesOf } from './content';
 import type { Edge, Flow, Method, NodeId } from './map';
 import { SCENE_REWIRE, ends, key, name, pairText } from './map';
 import type { Progress } from './progress';
@@ -90,7 +90,7 @@ export const initState = (progress: Progress, course: Course): OvState => ({
 
 export const isCleared = (p: Progress, no: number) => p.cleared.includes(no);
 export const allCleared = (p: Progress, c: Course) => c.missions.every((m) => isCleared(p, m.no));
-export const isPassed = (p: Progress) => p.passes >= CLEAR_PASSES;
+export const isPassed = (p: Progress, c: Course) => p.passes >= passesOf(c);
 
 /** 消した線と引いた線。同じ操作を2回すると元に戻る */
 export function wiresOf(ops: Op[]) {
@@ -167,12 +167,21 @@ function shuffled<T>(xs: T[]): T[] {
   return a;
 }
 
-/** テーマごとに1問ずつ選び、理由の選択肢の順をまぜる */
-export function pickTests(pool: TestItem[]): TestItem[] {
+const anyOf = <T>(xs: T[]): T => xs[Math.floor(Math.random() * xs.length)];
+
+/**
+ * テーマごとに1問ずつ選び、理由の選択肢の順をまぜる。
+ * count がテーマの数より多いときは、別々のテーマから1問ずつ足す。並びはもとの問題の順
+ */
+export function pickTests(pool: TestItem[], count?: number): TestItem[] {
   const themes = [...new Set(pool.map((t) => t.theme))];
-  return themes.map((theme) => {
-    const list = pool.filter((t) => t.theme === theme);
-    const t = list[Math.floor(Math.random() * list.length)];
+  const picked = themes.map((theme) => anyOf(pool.filter((t) => t.theme === theme)));
+  for (const theme of shuffled(themes).slice(0, Math.max(0, (count ?? 0) - themes.length))) {
+    const rest = pool.filter((t) => t.theme === theme && !picked.includes(t));
+    if (rest.length) picked.push(anyOf(rest));
+  }
+  picked.sort((a, b) => pool.indexOf(a) - pool.indexOf(b));
+  return picked.map((t) => {
     if (!t.reasons) return t;
     const order = shuffled(t.reasons.map((_, i) => i));
     return { ...t, reasons: order.map((i) => t.reasons![i]), reasonAns: order.indexOf(t.reasonAns!) };
@@ -180,7 +189,7 @@ export function pickTests(pool: TestItem[]): TestItem[] {
 }
 
 export function goTest(s: OvState): OvState {
-  const tests = pickTests(s.course.test);
+  const tests = pickTests(s.course.test, s.course.testCount);
   return { ...s, ...blank(), mode: 'test', tests, qi: 0, answers: tests.map(blank), result: null, info: null };
 }
 
@@ -416,7 +425,8 @@ export function grade(t: TestItem, a: Answer): 0 | 1 | 2 {
   return main || (t.reasons && reason) ? 1 : 0;
 }
 
-export const scoreOf = (tests: TestItem[], answers: Answer[]) => tests.reduce((n, t, i) => n + grade(t, answers[i]) * 10, 0);
+/** 100点満点。◎ は 100 / 問題数、△ はその半分 */
+export const scoreOf = (tests: TestItem[], answers: Answer[]) => Math.round((tests.reduce((n, t, i) => n + grade(t, answers[i]), 0) * 50) / tests.length);
 
 export function finishTest(s: OvState): OvState {
   const answers = keptAnswers(s);

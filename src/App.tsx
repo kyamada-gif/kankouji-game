@@ -30,6 +30,7 @@ import { OverviewView } from "./overview/OverviewView";
 import type { OvState } from "./overview/engine";
 import {
   goGuide,
+  goMission,
   goPractice,
   goTest,
   initState,
@@ -37,6 +38,7 @@ import {
 } from "./overview/engine";
 import { loadProgress, saveProgress } from "./overview/progress";
 import { COURSES } from "./overview/courses";
+import { FINAL } from "./overview/finalContent";
 
 const OVERRIDE_KEY = "kankouji:hotspots";
 
@@ -121,9 +123,9 @@ export default function App() {
   const [quizHints, setQuizHints] = useState(0);
   const [quizSkip, setQuizSkip] = useState(0);
 
-  // 演習と確認テストがある章。進み具合は章ごとに保存する
+  // 演習と確認テストがある章と、最後の総合テスト。進み具合は章ごとに保存する
   const [ovs, setOvs] = useState(() =>
-    COURSES.map((c) => initState(loadProgress(c.storageKey), c)),
+    [...COURSES, FINAL].map((c) => initState(loadProgress(c.storageKey), c)),
   );
   useEffect(() => {
     ovs.forEach((s) => saveProgress(s.course.storageKey, s.progress));
@@ -164,7 +166,7 @@ export default function App() {
       ? runGuide(chapter)
       : openIntro(chapter);
 
-  const entries: (OverviewEntry | undefined)[] = ovs.map((s, i) => ({
+  const entries: (OverviewEntry | undefined)[] = ovs.slice(0, COURSES.length).map((s, i) => ({
     course: s.course,
     progress: s.progress,
     // 前の版の、画面のガイドを見た人も、見たことにする
@@ -197,10 +199,14 @@ export default function App() {
 
   // 演習と確認テストがある章は、ガイドを見た後ではなく確認テストに合格したら終わり
   const finished = new Set(done);
-  ovs.forEach((s) => {
+  ovs.slice(0, COURSES.length).forEach((s) => {
     finished.delete(s.course.id);
-    if (isPassed(s.progress)) finished.add(s.course.id);
+    if (isPassed(s.progress, s.course)) finished.add(s.course.id);
   });
+  /** 総合テスト：全部の章をクリアしたら受けられる */
+  const finalAt = COURSES.length;
+  const finalOpen = COURSES.every((c) => finished.has(c.id));
+  const finalState = ovs[finalAt];
 
   const stage = STAGES[stageId - 1];
   const actors = useMemo(
@@ -381,11 +387,19 @@ export default function App() {
               </div>
             ) : screen === "overview" ? (
               <div className="where">
-                <strong>{tourLabel(cur.course.chapter)}</strong>
+                <strong>
+                  {cur.course === FINAL
+                    ? FINAL.title
+                    : tourLabel(cur.course.chapter)}
+                </strong>
                 <span className="screen-tag">
-                  {cur.mode === "guide" && cur.course.chapter > 0
-                    ? "ガイド"
-                    : OV_NAMES[cur.mode]}
+                  {cur.course === FINAL
+                    ? cur.mode === "result"
+                      ? "結果"
+                      : "問題"
+                    : cur.mode === "guide" && cur.course.chapter > 0
+                      ? "ガイド"
+                      : OV_NAMES[cur.mode]}
                 </span>
                 {cur.mode === "practice" && (
                   <span className="where-count">
@@ -441,6 +455,13 @@ export default function App() {
           entries={entries}
           onStart={startChapter}
           onIntro={openIntro}
+          final={{
+            open: finalOpen,
+            passed: isPassed(finalState.progress, FINAL),
+            best: finalState.progress.best,
+            count: FINAL.testCount!,
+            go: () => openOverview(finalAt, goTest),
+          }}
           onScreen={(name) => {
             setTour(null);
             setCurrent(null);
@@ -478,13 +499,22 @@ export default function App() {
           s={cur}
           act={setCur}
           onHome={goHome}
+          onReview={(chapter, mi) =>
+            openOverview(chapter, (s) => goMission(s, mi))
+          }
           next={
             cur.course.chapter < CHAPTERS.length - 1
               ? {
                   title: CHAPTERS[cur.course.chapter + 1].title,
                   go: () => startChapter(cur.course.chapter + 1),
                 }
-              : null
+              : cur.course.chapter === CHAPTERS.length - 1 && finalOpen
+                ? {
+                    title: FINAL.title,
+                    label: `次へ：${FINAL.title}`,
+                    go: () => openOverview(finalAt, goTest),
+                  }
+                : null
           }
         />
       ) : screen === "industry" ? (

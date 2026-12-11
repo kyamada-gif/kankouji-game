@@ -241,7 +241,10 @@ interface TestBase extends Reasons {
   why: string;
 }
 
-export type TestItem = TestBase &
+export type TestItem = TestBase & {
+  /** 総合テストで、この問題が出た章（マップもこの章のものを出す） */
+  from?: Course;
+} &
   ({ kind: 'draw'; want: string[]; /** 線ごとの問い。順に1本ずつ引く（want と同じ順） */ labels?: string[]; /** 前の線の行き先から、次の線を引く */ chain?: boolean } | { kind: 'set'; req: NodeId[] } | { kind: 'point'; ans: NodeId[] });
 
 /** 確認テストの問題。テーマごとに1問ずつ選んで出す。線・手がかり・ヒントは出さない */
@@ -347,7 +350,14 @@ export interface Course {
   /** 確認テストのマップに出す会社（輪に並べる） */
   ring: NodeId[];
   storageKey: string;
+  /** 確認テストで1回に出す問題の数。なければテーマの数（5問） */
+  testCount?: number;
+  /** クリアに要る合格の回数。なければ CLEAR_PASSES */
+  clearPasses?: number;
 }
+
+/** クリアに要る合格の回数 */
+export const passesOf = (c: Course) => c.clearPasses ?? CLEAR_PASSES;
 
 export const OVERVIEW: Course = {
   id: 'overview',
