@@ -1,6 +1,7 @@
 import type { Course } from './content';
 import { OVERVIEW } from './content';
 import { INDUSTRY } from './industryContent';
+import { STAGES_COURSE } from './stagesContent';
 
 /** 演習と確認テストがある章。章の番号の順に並べる（番号が飛ばないようにする） */
-export const COURSES: Course[] = [OVERVIEW, INDUSTRY];
+export const COURSES: Course[] = [OVERVIEW, INDUSTRY, STAGES_COURSE];
