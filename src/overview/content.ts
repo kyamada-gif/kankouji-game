@@ -1,5 +1,5 @@
 import type { Edge, Flow, Method, NodeId } from './map';
-import { BANDS, RING } from './map';
+import { BANDS, NODE_IDS, RING } from './map';
 import type { GuideStep, GuideTalk } from './guide';
 import { GUIDE, GUIDE_TALK } from './guide';
 
@@ -329,9 +329,19 @@ export interface Course {
   howto: boolean;
   /** 使い方ガイド（マップの上で、動きを見て・自分で押して覚える） */
   guide: GuideStep[];
+  /** ホームの「続きから」で、ガイドの前に出す一文 */
+  guideText: string;
   guideTalk: GuideTalk;
   /** ガイドで出す線のボタン */
   guideFlows: Flow[];
+  /** マップに出す箱 */
+  nodeIds: NodeId[];
+  /** 右の列の見出し。null なら右の列なし */
+  side: string | null;
+  /** 線のボタンで出す線。なければ1章の線（お金・指示・物） */
+  edges?: Partial<Record<Flow, Edge[]>>;
+  /** 線のボタンの名前を、章に合わせて変える */
+  flowLabels?: Partial<Record<Flow, string>>;
   /** 演習のマップの段の名前 */
   bands: typeof BANDS;
   /** 確認テストのマップに出す会社（輪に並べる） */
@@ -349,8 +359,11 @@ export const OVERVIEW: Course = {
   lessonMission: LESSON_MISSION,
   howto: true,
   guide: GUIDE,
+  guideText: 'マップの見方と操作を、動きを見ながら覚えます。',
   guideTalk: GUIDE_TALK,
   guideFlows: ['none', 'goods'],
+  nodeIds: NODE_IDS,
+  side: '横から関わる立場',
   bands: BANDS,
   ring: RING,
   storageKey: 'kankouji:overview',

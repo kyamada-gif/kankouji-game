@@ -32,7 +32,8 @@ export function linesOf(s: OvState, guide: GuideView | null): Line[] {
 
   if (guide) {
     const need = s.stepOk ? null : s.course.guide[s.step].need;
-    const base = guide.flow === 'goods' ? GOODS : guide.flow === 'order' ? ORDER : null;
+    const own = s.course.edges?.[guide.flow];
+    const base = own ?? (guide.flow === 'goods' ? GOODS : guide.flow === 'order' ? ORDER : null);
     if (base)
       return base.map((e) => {
         const k = key(e[0], e[1]);
@@ -55,8 +56,9 @@ export function linesOf(s: OvState, guide: GuideView | null): Line[] {
         if (!list.some((l) => l.k === key(e[0], e[1]))) list.push(line(e, revealed ? 'dim' : 'plain'));
     return list;
   }
-  const base =
-    s.flow === 'money'
+  const base = s.course.edges
+    ? (s.course.edges[s.flow] ?? [])
+    : s.flow === 'money'
       ? moneyEdges(s.method, s.course.id !== 'overview' || isCleared(s.progress, 3))
       : s.flow === 'order'
         ? ORDER

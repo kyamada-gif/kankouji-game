@@ -1,6 +1,7 @@
 import type { Course, Mission, TestItem, Words } from './content';
 import type { GuideStep, GuideTalk } from './guide';
 import type { NodeId } from './map';
+import { NODE_IDS } from './map';
 
 /**
  * 「2. 業界のしくみ」の演習と確認テスト。1章と同じマップを使う。
@@ -665,8 +666,11 @@ export const INDUSTRY: Course = {
   lessonMission: null,
   howto: false,
   guide: GUIDE,
+  guideText: '業界の段の見方と、指示の通り道を、動きを見ながら覚えます。',
   guideTalk: GUIDE_TALK,
   guideFlows: ['none', 'order'],
+  nodeIds: NODE_IDS,
+  side: '横から関わる立場',
   bands: BANDS,
   ring: RING,
   storageKey: 'kankouji:industry',

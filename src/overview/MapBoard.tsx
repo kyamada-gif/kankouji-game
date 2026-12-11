@@ -4,7 +4,7 @@ import type { GuideView } from './guide';
 import type { Line } from './lines';
 import { isScene } from './lines';
 import type { NodeId } from './map';
-import { BOX_W, MAP_W, NODES, NODE_IDS, name, ringPos } from './map';
+import { BOX_W, MAP_W, NODES, name, ringPos } from './map';
 
 interface Props {
   s: OvState;
@@ -86,13 +86,15 @@ export function MapBoard({ s, guide, lines, onNode, onLine }: Props) {
         {!test && (
           <>
             {s.course.bands.map(([label, y, h]) => (
-              <div key={label} className="ov-band" style={{ top: u(y), height: u(h) }}>
+              <div key={label} className="ov-band" style={{ top: u(y), height: u(h), width: s.course.side ? undefined : '100%' }}>
                 <span>{label}</span>
               </div>
             ))}
-            <div className="ov-side">
-              <span>横から関わる立場</span>
-            </div>
+            {s.course.side && (
+              <div className="ov-side">
+                <span>{s.course.side}</span>
+              </div>
+            )}
           </>
         )}
 
@@ -118,7 +120,7 @@ export function MapBoard({ s, guide, lines, onNode, onLine }: Props) {
           </div>
         ))}
 
-        {(test ? s.course.ring : NODE_IDS).map((id) => {
+        {(test ? s.course.ring : s.course.nodeIds).map((id) => {
           const n = NODES[id];
           const w = n.w ?? BOX_W;
           const moving = id === 'you' ? guide?.you : null;

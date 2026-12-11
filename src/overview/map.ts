@@ -1,6 +1,6 @@
-/** 「1. 全体像」で使う会社マップの箱と線 */
+/** マップの箱と線。1・2章は会社のマップ、3章からは章ごとの箱を addNodes で足す */
 
-interface NodeInfo {
+export interface NodeInfo {
   x: number;
   y: number;
   w?: number;
@@ -32,9 +32,17 @@ const RAW = {
   trader: { x: 1000, y: 600, t: '商社', s: '資材を届ける', i: '配管材やダクト材を仕入れて届ける会社。' }
 } satisfies Record<string, NodeInfo>;
 
-export type NodeId = keyof typeof RAW;
-export const NODES: Record<NodeId, NodeInfo> = RAW;
-export const NODE_IDS = Object.keys(RAW) as NodeId[];
+/** 箱の id。章をまたいで重ならないようにする（3章からは章ごとの接頭辞をつける） */
+export type NodeId = string;
+export const NODES: Record<NodeId, NodeInfo> = { ...RAW };
+/** 1・2章の会社のマップに出す箱 */
+export const NODE_IDS: NodeId[] = Object.keys(RAW);
+
+/** 章の箱を登録する。返り値はその章の箱の id（並び順どおり） */
+export function addNodes(nodes: Record<NodeId, NodeInfo>): NodeId[] {
+  Object.assign(NODES, nodes);
+  return Object.keys(nodes);
+}
 
 /** マップの座標の大きさ */
 export const MAP_W = 1080;

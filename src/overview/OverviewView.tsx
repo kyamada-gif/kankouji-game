@@ -18,7 +18,8 @@ interface Props {
   act: Act;
   onHome: () => void;
   /** 合格した後に進む、次の章 */
-  next: { title: string; go: () => void };
+  /** 次の章。最後の章なら null */
+  next: { title: string; go: () => void } | null;
 }
 
 /** 見本の動きの時計。ステップが変わると 0 に戻る */
@@ -56,17 +57,20 @@ function MapControls({ s, act }: { s: OvState; act: Act }) {
     return (
       <div className="ov-seg" role="group" aria-label="線">
         <span>線</span>
-        {FLOWS.filter(([id]) => s.course.guideFlows.includes(id)).map(([id, label]) => (
-          <button
-            key={id}
-            type="button"
-            aria-pressed={flow === id}
-            className={g.need === `flow:${id}` && !s.stepOk ? 'is-pulse' : undefined}
-            onClick={() => act((c) => guideHit(c, `flow:${id}`))}
-          >
-            {label}
-          </button>
-        ))}
+        {FLOWS.filter(([id]) => s.course.guideFlows.includes(id)).map(([id, fallback]) => {
+          const label = s.course.flowLabels?.[id] ?? fallback;
+          return (
+            <button
+              key={id}
+              type="button"
+              aria-pressed={flow === id}
+              className={g.need === `flow:${id}` && !s.stepOk ? 'is-pulse' : undefined}
+              onClick={() => act((c) => guideHit(c, `flow:${id}`))}
+            >
+              {label}
+            </button>
+          );
+        })}
       </div>
     );
   }
@@ -83,20 +87,28 @@ function MapControls({ s, act }: { s: OvState; act: Act }) {
           talk: solved.some((m) => m.show.lines),
           order: isCleared(progress, 8),
         }
-      : {
-          none: true,
-          goods: solved.some((m) => m.show.flow === 'goods'),
-          money: solved.some((m) => m.show.flow === 'money'),
-          talk: solved.some((m) => m.show.lines),
-          order: solved.some((m) => m.show.flow === 'order'),
-        };
+      : course.edges
+        ? {
+            none: true,
+            goods: !!course.edges.goods,
+            money: !!course.edges.money,
+            talk: solved.some((m) => m.show.lines),
+            order: !!course.edges.order,
+          }
+        : {
+            none: true,
+            goods: solved.some((m) => m.show.flow === 'goods'),
+            money: solved.some((m) => m.show.flow === 'money'),
+            talk: solved.some((m) => m.show.lines),
+            order: solved.some((m) => m.show.flow === 'order'),
+          };
   return (
     <>
       <div className="ov-seg" role="group" aria-label="線">
         <span>線</span>
-        {FLOWS.map(([id, label]) => (
+        {FLOWS.filter(([id]) => !course.edges || id === 'none' || id === 'talk' || course.edges[id]).map(([id, label]) => (
           <button key={id} type="button" aria-pressed={s.flow === id} disabled={!open[id]} onClick={() => act((c) => ({ ...c, flow: id, method: 'lump' }))}>
-            {label}
+            {course.flowLabels?.[id] ?? label}
             {!open[id] && <small>未解放</small>}
           </button>
         ))}

@@ -8,7 +8,8 @@ interface Props {
   onMission: (i: number) => void;
   onRetry: () => void;
   onHome: () => void;
-  next: { title: string; go: () => void };
+  /** 次の章。最後の章なら null */
+  next: { title: string; go: () => void } | null;
 }
 
 const MARK = [
@@ -81,7 +82,7 @@ export function ResultView({ s, onMission, onRetry, onHome, next }: Props) {
         );
       })}
       <div className="ov-row">
-        {cleared && (
+        {cleared && next && (
           <button type="button" className="primary" onClick={next.go}>
             次の章へ：{next.title}
           </button>

@@ -36,8 +36,7 @@ import {
   isPassed,
 } from "./overview/engine";
 import { loadProgress, saveProgress } from "./overview/progress";
-import { OVERVIEW } from "./overview/content";
-import { INDUSTRY } from "./overview/industryContent";
+import { COURSES } from "./overview/courses";
 
 const OVERRIDE_KEY = "kankouji:hotspots";
 
@@ -122,30 +121,25 @@ export default function App() {
   const [quizHints, setQuizHints] = useState(0);
   const [quizSkip, setQuizSkip] = useState(0);
 
-  // 演習と確認テストがある章（1章・2章）。進み具合は章ごとに保存する
-  const [ov, setOv] = useState(() =>
-    initState(loadProgress(OVERVIEW.storageKey), OVERVIEW),
+  // 演習と確認テストがある章。進み具合は章ごとに保存する
+  const [ovs, setOvs] = useState(() =>
+    COURSES.map((c) => initState(loadProgress(c.storageKey), c)),
   );
-  const [ov2, setOv2] = useState(() =>
-    initState(loadProgress(INDUSTRY.storageKey), INDUSTRY),
-  );
-  useEffect(
-    () => saveProgress(OVERVIEW.storageKey, ov.progress),
-    [ov.progress],
-  );
-  useEffect(
-    () => saveProgress(INDUSTRY.storageKey, ov2.progress),
-    [ov2.progress],
-  );
-  /** 今マップで開いている章（0 か 1） */
+  useEffect(() => {
+    ovs.forEach((s) => saveProgress(s.course.storageKey, s.progress));
+  }, [ovs]);
+  /** 章の番号の状態を変える */
+  const actOn = (chapter: number) => (f: (s: OvState) => OvState) =>
+    setOvs((all) => all.map((s, i) => (i === chapter ? f(s) : s)));
+  /** 今マップで開いている章 */
   const [ovAt, setOvAt] = useState(0);
-  const cur = ovAt === 1 ? ov2 : ov;
-  const setCur = ovAt === 1 ? setOv2 : setOv;
+  const cur = ovs[ovAt];
+  const setCur = actOn(ovAt);
 
   const openOverview = (chapter: number, go: (s: OvState) => OvState) => {
     setTour(null);
     setCurrent(null);
-    (chapter === 1 ? setOv2 : setOv)(go);
+    actOn(chapter)(go);
     setOvAt(chapter);
     setScreen("overview");
   };
@@ -161,40 +155,28 @@ export default function App() {
   };
   /** 章のガイドを始める。演習がある章はマップのガイド、ほかの章は画面のガイド */
   const runGuide = (chapter: number) =>
-    chapter <= 1
+    chapter < ovs.length
       ? openOverview(chapter, (s) => goGuide(s, 0))
       : goStep(chapter, 0);
   /** ガイドを、はじめにを読んでいなければ、はじめにから */
   const guideFrom = (chapter: number) =>
-    introSeen.has(CHAPTERS[chapter].id) ? runGuide(chapter) : openIntro(chapter);
+    introSeen.has(CHAPTERS[chapter].id)
+      ? runGuide(chapter)
+      : openIntro(chapter);
 
-  const entries: (OverviewEntry | undefined)[] = [
-    {
-      course: OVERVIEW,
-      progress: ov.progress,
-      guideDone: ov.progress.seen,
-      guideLabel: "使い方ガイド",
-      guideNote: `${OVERVIEW.guide.length - 1}ステップ`,
-      guideText: "マップの見方と操作を、動きを見ながら覚えます。",
-      guideButton: "ガイドを始める",
-      onGuide: () => guideFrom(0),
-      onPractice: () => openOverview(0, goPractice),
-      onTest: () => openOverview(0, goTest),
-    },
-    {
-      course: INDUSTRY,
-      progress: ov2.progress,
-      // 前の版の、構造図の画面のガイドを見た人も、見たことにする
-      guideDone: ov2.progress.seen || done.has(INDUSTRY.id),
-      guideLabel: "ガイド",
-      guideNote: `${INDUSTRY.guide.length - 1}ステップ`,
-      guideText: "業界の段の見方と、指示の通り道を、動きを見ながら覚えます。",
-      guideButton: "ガイドを始める",
-      onGuide: () => guideFrom(1),
-      onPractice: () => openOverview(1, goPractice),
-      onTest: () => openOverview(1, goTest),
-    },
-  ];
+  const entries: (OverviewEntry | undefined)[] = ovs.map((s, i) => ({
+    course: s.course,
+    progress: s.progress,
+    // 前の版の、画面のガイドを見た人も、見たことにする
+    guideDone: s.progress.seen || (i > 0 && done.has(s.course.id)),
+    guideLabel: i === 0 ? "使い方ガイド" : "ガイド",
+    guideNote: `${s.course.guide.length - 1}ステップ`,
+    guideText: s.course.guideText,
+    guideButton: "ガイドを始める",
+    onGuide: () => guideFrom(i),
+    onPractice: () => openOverview(i, goPractice),
+    onTest: () => openOverview(i, goTest),
+  }));
 
   /** はじめにを読んだら、その章の「次にやること」へ */
   const beginChapter = (chapter: number) => {
@@ -215,7 +197,7 @@ export default function App() {
 
   // 演習と確認テストがある章は、ガイドを見た後ではなく確認テストに合格したら終わり
   const finished = new Set(done);
-  [ov, ov2].forEach((s) => {
+  ovs.forEach((s) => {
     finished.delete(s.course.id);
     if (isPassed(s.progress)) finished.add(s.course.id);
   });
@@ -496,10 +478,14 @@ export default function App() {
           s={cur}
           act={setCur}
           onHome={goHome}
-          next={{
-            title: CHAPTERS[cur.course.chapter + 1].title,
-            go: () => startChapter(cur.course.chapter + 1),
-          }}
+          next={
+            cur.course.chapter < CHAPTERS.length - 1
+              ? {
+                  title: CHAPTERS[cur.course.chapter + 1].title,
+                  go: () => startChapter(cur.course.chapter + 1),
+                }
+              : null
+          }
         />
       ) : screen === "industry" ? (
         <IndustryView
@@ -667,7 +653,6 @@ export default function App() {
           />
         </>
       )}
-
     </div>
   );
 }
