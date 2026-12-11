@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { OvState } from './engine';
 import { goFree, goGuide, goMission, goPractice, goTest, guideHit, isCleared, pickLine, pickNode } from './engine';
 import { FreePanel } from './FreePanel';
-import { GUIDE, guideView } from './guide';
+import { guideView } from './guide';
 import { GuidePanel } from './GuidePanel';
 import { isScene, linesOf } from './lines';
 import { MapBoard } from './MapBoard';
@@ -51,12 +51,12 @@ function MapControls({ s, act }: { s: OvState; act: Act }) {
   if (isScene(s)) return <strong>{s.course.missions[s.mi].kind === 'rewire' ? '今の図：一括発注のお金の流れ' : 'ある1日に出された指示'}</strong>;
 
   if (s.mode === 'guide') {
-    const g = GUIDE[s.step];
-    const flow = guideView(s.step, 0, s.stepOk, s.stepCount).flow;
+    const g = s.course.guide[s.step];
+    const flow = guideView(s.course.guide, s.step, 0, s.stepOk, s.stepCount).flow;
     return (
       <div className="ov-seg" role="group" aria-label="線">
         <span>線</span>
-        {FLOWS.slice(0, 2).map(([id, label]) => (
+        {FLOWS.filter(([id]) => s.course.guideFlows.includes(id)).map(([id, label]) => (
           <button
             key={id}
             type="button"
@@ -121,8 +121,8 @@ function MapControls({ s, act }: { s: OvState; act: Act }) {
 
 /** 章のマップ：使い方ガイド・自由に触る（1章のみ）・演習・確認テスト */
 export function OverviewView({ s, act, onHome, next }: Props) {
-  const t = useClock(s.mode === 'guide' && !s.stepOk && !GUIDE[s.step].last, s.step);
-  const guide = s.mode === 'guide' ? guideView(s.step, t, s.stepOk, s.stepCount) : null;
+  const t = useClock(s.mode === 'guide' && !s.stepOk && !s.course.guide[s.step].last, s.step);
+  const guide = s.mode === 'guide' ? guideView(s.course.guide, s.step, t, s.stepOk, s.stepCount) : null;
   const top = useRef<HTMLElement>(null);
 
   // 問題や画面が変わったら、上から読めるように戻す

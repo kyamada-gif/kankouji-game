@@ -38,7 +38,6 @@ import {
 import { loadProgress, saveProgress } from "./overview/progress";
 import { OVERVIEW } from "./overview/content";
 import { INDUSTRY } from "./overview/industryContent";
-import { GUIDE } from "./overview/guide";
 
 const OVERRIDE_KEY = "kankouji:hotspots";
 
@@ -160,9 +159,11 @@ export default function App() {
     setIntro(chapter);
     setScreen("intro");
   };
-  /** 章のガイドを始める。1章はマップのガイド、ほかの章は画面のガイド */
+  /** 章のガイドを始める。演習がある章はマップのガイド、ほかの章は画面のガイド */
   const runGuide = (chapter: number) =>
-    chapter === 0 ? openOverview(0, (s) => goGuide(s, 0)) : goStep(chapter, 0);
+    chapter <= 1
+      ? openOverview(chapter, (s) => goGuide(s, 0))
+      : goStep(chapter, 0);
   /** ガイドを、はじめにを読んでいなければ、はじめにから */
   const guideFrom = (chapter: number) =>
     introSeen.has(CHAPTERS[chapter].id) ? runGuide(chapter) : openIntro(chapter);
@@ -173,7 +174,7 @@ export default function App() {
       progress: ov.progress,
       guideDone: ov.progress.seen,
       guideLabel: "使い方ガイド",
-      guideNote: `${GUIDE.length - 1}ステップ`,
+      guideNote: `${OVERVIEW.guide.length - 1}ステップ`,
       guideText: "マップの見方と操作を、動きを見ながら覚えます。",
       guideButton: "ガイドを始める",
       onGuide: () => guideFrom(0),
@@ -183,11 +184,12 @@ export default function App() {
     {
       course: INDUSTRY,
       progress: ov2.progress,
-      guideDone: done.has(INDUSTRY.id),
+      // 前の版の、構造図の画面のガイドを見た人も、見たことにする
+      guideDone: ov2.progress.seen || done.has(INDUSTRY.id),
       guideLabel: "ガイド",
-      guideNote: `${CHAPTERS[1].steps.length}ステップ`,
-      guideText: CHAPTERS[1].summary,
-      guideButton: `ガイドで見る（${CHAPTERS[1].steps.length}ステップ ・ 約${CHAPTERS[1].minutes}分）`,
+      guideNote: `${INDUSTRY.guide.length - 1}ステップ`,
+      guideText: "業界の段の見方と、指示の通り道を、動きを見ながら覚えます。",
+      guideButton: "ガイドを始める",
       onGuide: () => guideFrom(1),
       onPractice: () => openOverview(1, goPractice),
       onTest: () => openOverview(1, goTest),
@@ -398,7 +400,11 @@ export default function App() {
             ) : screen === "overview" ? (
               <div className="where">
                 <strong>{tourLabel(cur.course.chapter)}</strong>
-                <span className="screen-tag">{OV_NAMES[cur.mode]}</span>
+                <span className="screen-tag">
+                  {cur.mode === "guide" && cur.course.chapter > 0
+                    ? "ガイド"
+                    : OV_NAMES[cur.mode]}
+                </span>
                 {cur.mode === "practice" && (
                   <span className="where-count">
                     クリア {cur.progress.cleared.length} /{" "}

@@ -1,7 +1,6 @@
 import type { OvState } from './engine';
 import { isCleared, wiresOf } from './engine';
 import type { GuideView } from './guide';
-import { GUIDE } from './guide';
 import type { Edge } from './map';
 import { GOODS, ORDER, SCENE_DAY, SCENE_REWIRE, ends, key, moneyEdges } from './map';
 
@@ -32,9 +31,10 @@ export function linesOf(s: OvState, guide: GuideView | null): Line[] {
   const w = wiresOf(s.ops);
 
   if (guide) {
-    const need = s.stepOk ? null : GUIDE[s.step].need;
-    if (guide.flow === 'goods')
-      return GOODS.map((e) => {
+    const need = s.stepOk ? null : s.course.guide[s.step].need;
+    const base = guide.flow === 'goods' ? GOODS : guide.flow === 'order' ? ORDER : null;
+    if (base)
+      return base.map((e) => {
         const k = key(e[0], e[1]);
         return line(e, guide.del === k ? 'del' : 'plain', need === `line:${k}`);
       });

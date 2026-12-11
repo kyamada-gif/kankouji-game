@@ -1,5 +1,7 @@
 import type { Edge, Flow, Method, NodeId } from './map';
 import { BANDS, RING } from './map';
+import type { GuideStep, GuideTalk } from './guide';
+import { GUIDE, GUIDE_TALK } from './guide';
 
 /** 演習の問題と確認テスト。※文言は専門家の確認前の仮の内容 */
 
@@ -325,6 +327,11 @@ export interface Course {
   lessonMission: number | null;
   /** 問題1の前に「使い方」を出すか */
   howto: boolean;
+  /** 使い方ガイド（マップの上で、動きを見て・自分で押して覚える） */
+  guide: GuideStep[];
+  guideTalk: GuideTalk;
+  /** ガイドで出す線のボタン */
+  guideFlows: Flow[];
   /** 演習のマップの段の名前 */
   bands: typeof BANDS;
   /** 確認テストのマップに出す会社（輪に並べる） */
@@ -341,6 +348,9 @@ export const OVERVIEW: Course = {
   words: WORDS,
   lessonMission: LESSON_MISSION,
   howto: true,
+  guide: GUIDE,
+  guideTalk: GUIDE_TALK,
+  guideFlows: ['none', 'goods'],
   bands: BANDS,
   ring: RING,
   storageKey: 'kankouji:overview',

@@ -19,6 +19,8 @@ export interface GuideStep {
   say: string;
   /** 吹き出しが箱から箱へ移る */
   walk?: [NodeId, string][];
+  /** 吹き出しの間に線を引かない（つながりではなく、並べて見せるとき） */
+  noTrail?: boolean;
   /** 「あなた」が派遣先へ移る */
   move?: boolean;
   /** 押すもの（箱、`flow:` ボタン、`line:` 線）。配列は順に押す */
@@ -38,7 +40,8 @@ export interface GuideStep {
 }
 
 /** ガイドの中で聞ける話 */
-export const GUIDE_TALK: Partial<Record<NodeId, string>> = { maker: '「ポンプも配管材も、注文を受けてから工場でつくる物があります」' };
+export type GuideTalk = Partial<Record<NodeId, string>>;
+export const GUIDE_TALK: GuideTalk = { maker: '「ポンプも配管材も、注文を受けてから工場でつくる物があります」' };
 
 export const GUIDE: GuideStep[] = [
   { title: '「建てたい」が、上から下へ渡っていく', say: 'このマップには、1つの建物に関わる会社と人が並んでいます。発注者の「建てたい」は、仕事の形を変えながら下へ渡ります。上は頼む側、下は手を動かす側です。',
@@ -81,8 +84,8 @@ function spot(need: GuideStep['need']): Point | null {
 }
 
 /** ステップ i を始めてから t ミリ秒後のマップ。動きは繰り返す */
-export function guideView(i: number, t: number, ok: boolean, count: number): GuideView {
-  const s = GUIDE[i];
+export function guideView(steps: GuideStep[], i: number, t: number, ok: boolean, count: number): GuideView {
+  const s = steps[i];
   const v: GuideView = {
     flow: 'none', info: null, picks: [], start: null, del: null,
     focus: null, trail: [], bubble: null, you: null, cursor: null, press: false,
@@ -91,8 +94,9 @@ export function guideView(i: number, t: number, ok: boolean, count: number): Gui
     const u = t % (REST + STOP * s.walk.length + 2500);
     const k = Math.max(0, Math.min(s.walk.length - 1, Math.floor((u - REST) / STOP)));
     const [id, text] = s.walk[k];
-    v.trail = u < REST ? [] : s.walk.slice(0, k + 1).map((p) => p[0]);
-    v.focus = v.trail;
+    const walked = u < REST ? [] : s.walk.slice(0, k + 1).map((p) => p[0]);
+    v.trail = s.noTrail ? [] : walked;
+    v.focus = walked;
     v.bubble = { x: NODES[id].x, y: NODES[id].y - 41, text, shown: u >= REST };
     return v;
   }
@@ -110,7 +114,7 @@ export function guideView(i: number, t: number, ok: boolean, count: number): Gui
   v.focus = s.focus ?? null;
   const to = s.quiet ? null : spot(s.need);
   if (to) {
-    const from = (i > 0 && spot(GUIDE[i - 1].need)) || { x: 540, y: 330 };
+    const from = (i > 0 && spot(steps[i - 1].need)) || { x: 540, y: 330 };
     v.cursor = t < 450 ? from : to;
     v.press = t >= 1500 && (t - 1500) % 2400 < 450;
   }

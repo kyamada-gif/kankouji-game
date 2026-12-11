@@ -1,6 +1,5 @@
 import type { Course, Mission, TestItem } from './content';
 import { CLEAR_PASSES, PASS } from './content';
-import { GUIDE } from './guide';
 import type { Edge, Flow, Method, NodeId } from './map';
 import { SCENE_REWIRE, ends, key, name, pairText } from './map';
 import type { Progress } from './progress';
@@ -109,7 +108,7 @@ export function wiresOf(ops: Op[]) {
 // ---------- 画面の切り替え ----------
 
 export function goGuide(s: OvState, step: number): OvState {
-  const progress = GUIDE[step].last ? { ...s.progress, seen: true } : s.progress;
+  const progress = s.course.guide[step].last ? { ...s.progress, seen: true } : s.progress;
   return { ...s, mode: 'guide', progress, step, stepOk: false, stepMiss: false, stepCount: 0, info: null, result: null };
 }
 
@@ -189,7 +188,7 @@ export function goTest(s: OvState): OvState {
 
 /** what：箱の id、`flow:` ボタン、`line:` 線 */
 export function guideHit(s: OvState, what: string): OvState {
-  const g = GUIDE[s.step];
+  const g = s.course.guide[s.step];
   if (!g.need || s.stepOk) return s;
   if (Array.isArray(g.need)) {
     if (g.need[s.stepCount] !== what) return { ...s, stepMiss: true };

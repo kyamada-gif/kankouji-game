@@ -1,7 +1,6 @@
 import type { CSSProperties } from 'react';
 import type { OvState } from './engine';
 import type { GuideView } from './guide';
-import { GUIDE } from './guide';
 import type { Line } from './lines';
 import { isScene } from './lines';
 import type { NodeId } from './map';
@@ -79,7 +78,7 @@ export function MapBoard({ s, guide, lines, onNode, onLine }: Props) {
   const m = test ? s.tests[s.qi] : s.course.missions[s.mi];
   const check = !guide && (m.kind === 'set' || m.kind === 'point');
   const told = s.mode === 'practice' && m.kind === 'set' && 'told' in m ? m.told : undefined;
-  const need = s.mode === 'guide' && !s.stepOk && !GUIDE[s.step].quiet ? GUIDE[s.step].need : undefined;
+  const need = s.mode === 'guide' && !s.stepOk && !s.course.guide[s.step].quiet ? s.course.guide[s.step].need : undefined;
 
   return (
     <div className="ov-scroll">

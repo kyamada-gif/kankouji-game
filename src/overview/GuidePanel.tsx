@@ -1,7 +1,6 @@
 import type { OvState } from './engine';
 import { goGuide } from './engine';
 import type { GuideView } from './guide';
-import { GUIDE, GUIDE_TALK } from './guide';
 import { name } from './map';
 import type { Act } from './OverviewView';
 
@@ -21,6 +20,8 @@ function missText(need: unknown) {
 }
 
 export function GuidePanel({ s, act, view, onPractice, onFree }: Props) {
+  const GUIDE = s.course.guide;
+  const talk = s.course.guideTalk;
   const g = GUIDE[s.step];
   const go = (i: number) => act((c) => goGuide(c, i));
   const watch = !g.need && !g.last;
@@ -77,10 +78,10 @@ export function GuidePanel({ s, act, view, onPractice, onFree }: Props) {
           </span>
         </div>
       </div>
-      {view.info && GUIDE_TALK[view.info] && (
+      {view.info && talk[view.info] && (
         <div className="ov-clue">
           <span>{name(view.info)}</span>
-          {GUIDE_TALK[view.info]}
+          {talk[view.info]}
         </div>
       )}
     </>
