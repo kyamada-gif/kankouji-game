@@ -1,29 +1,49 @@
-import { useMemo, useState } from 'react';
-import type { Hotspot, Mode, StageId } from './types';
-import { HAZARDS } from './data/hazards';
-import { ACTORS } from './data/actors';
-import { TRUCKS } from './data/trucks';
-import { STAGES } from './data/stages';
-import { Scene } from './components/Scene';
-import { HazardPanel } from './components/HazardPanel';
-import { HotspotEditor } from './components/HotspotEditor';
-import { RolePanel } from './components/RolePanel';
-import type { MeTab } from './components/RolePanel';
-import { Timeline } from './components/Timeline';
-import { TruckPanel } from './components/TruckPanel';
-import { IndustryView } from './industry/IndustryView';
-import type { IndState } from './industry/indState';
-import { IND_DEFAULT } from './industry/indState';
-import { Home } from './learn/Home';
-import { Coach, FreeCard } from './learn/Coach';
-import { CHAPTERS, tourLabel, tourOf } from './learn/chapters';
-import type { Apply } from './learn/chapters';
+import { useEffect, useMemo, useState } from "react";
+import type { Hotspot, Mode, StageId } from "./types";
+import { HAZARDS } from "./data/hazards";
+import { ACTORS } from "./data/actors";
+import { TRUCKS } from "./data/trucks";
+import { STAGES } from "./data/stages";
+import { Scene } from "./components/Scene";
+import { HazardPanel } from "./components/HazardPanel";
+import { HotspotEditor } from "./components/HotspotEditor";
+import { RolePanel } from "./components/RolePanel";
+import type { MeTab } from "./components/RolePanel";
+import { Timeline } from "./components/Timeline";
+import { TruckPanel } from "./components/TruckPanel";
+import { IndustryView } from "./industry/IndustryView";
+import type { IndState } from "./industry/indState";
+import { IND_DEFAULT } from "./industry/indState";
+import { Home } from "./learn/Home";
+import { Intro } from "./learn/Intro";
+import type { OverviewEntry } from "./learn/OverviewActions";
+import { overviewNext, overviewSteps } from "./learn/OverviewActions";
+import { loadIntroSeen, saveIntroSeen } from "./learn/intros";
+import { accessFor } from "./learn/unlock";
+import { Coach, FreeCard, SideCoach, SideFree } from "./learn/Coach";
+import { RoleQuiz } from "./components/RoleQuiz";
+import type { QuizResult } from "./learn/quiz";
+import { quizKey, quizRoles } from "./learn/quiz";
+import { CHAPTERS, tourLabel, tourOf } from "./learn/chapters";
+import type { Apply } from "./learn/chapters";
+import { OverviewView } from "./overview/OverviewView";
+import type { OvState } from "./overview/engine";
+import {
+  goFree,
+  goGuide,
+  goPractice,
+  goTest,
+  initState,
+  isPassed,
+} from "./overview/engine";
+import { loadProgress, saveProgress } from "./overview/progress";
+import { MISSIONS, TEST } from "./overview/content";
 
-const OVERRIDE_KEY = 'kankouji:hotspots';
+const OVERRIDE_KEY = "kankouji:hotspots";
 
 function loadOverrides(): Record<string, Hotspot> {
   try {
-    return JSON.parse(localStorage.getItem(OVERRIDE_KEY) ?? '{}');
+    return JSON.parse(localStorage.getItem(OVERRIDE_KEY) ?? "{}");
   } catch {
     return {};
   }
@@ -37,11 +57,11 @@ function saveOverrides(o: Record<string, Hotspot>) {
   }
 }
 
-const DONE_KEY = 'kankouji:done';
+const DONE_KEY = "kankouji:done";
 
 function loadDone(): Set<string> {
   try {
-    return new Set(JSON.parse(localStorage.getItem(DONE_KEY) ?? '[]'));
+    return new Set(JSON.parse(localStorage.getItem(DONE_KEY) ?? "[]"));
   } catch {
     return new Set();
   }
@@ -55,34 +75,119 @@ function saveDone(d: Set<string>) {
   }
 }
 
-type Screen = 'home' | 'site' | 'industry';
+type Screen = "home" | "intro" | "overview" | "site" | "industry";
 
-// 位置編集（開発用）は URL に ?edit を付けたときだけ出す
-const EDIT_ALLOWED = typeof window !== 'undefined' && new URLSearchParams(window.location.search).has('edit');
+const OV_NAMES = {
+  guide: "使い方ガイド",
+  free: "自由に触る",
+  practice: "演習",
+  test: "確認テスト",
+  result: "確認テストの結果",
+};
+
+// 開発用：URL に ?edit を付けると、位置編集を出し、確認テストを演習の前でも開ける
+const EDIT_ALLOWED =
+  typeof window !== "undefined" &&
+  new URLSearchParams(window.location.search).has("edit");
+
+// 章のガイドを右の列の一番上に出す（1章と同じ）。URL に ?coach=float を付けると、前の左下のポップアップに戻る
+const GUIDE_RIGHT =
+  typeof window === "undefined" ||
+  new URLSearchParams(window.location.search).get("coach") !== "float";
 
 export default function App() {
-  const [screen, setScreen] = useState<Screen>('home');
+  const [screen, setScreen] = useState<Screen>("home");
   const [ind, setInd] = useState<IndState>(IND_DEFAULT);
-  const [tour, setTour] = useState<{ chapter: number; step: number } | null>(null);
+  const [tour, setTour] = useState<{ chapter: number; step: number } | null>(
+    null,
+  );
   /** 今いる章（ガイドなしで見ているときも保持） */
   const [current, setCurrent] = useState<number | null>(null);
   const [done, setDone] = useState(loadDone);
-  const [focus, setFocus] = useState<{ cx: number; cy: number; w: number } | null>(null);
-  const [focusKey, setFocusKey] = useState('');
-  const [mode, setMode] = useState<Mode>('A');
+  const [focus, setFocus] = useState<{
+    cx: number;
+    cy: number;
+    w: number;
+  } | null>(null);
+  const [focusKey, setFocusKey] = useState("");
+  const [mode, setMode] = useState<Mode>("A");
   const [stageId, setStageId] = useState<StageId>(1);
   const [found, setFound] = useState<Set<string>>(new Set());
   const [hazardId, setHazardId] = useState<string | null>(null);
   const [actorId, setActorId] = useState<string | null>(null);
   const [truckId, setTruckId] = useState<string | null>(null);
-  const [meTab, setMeTab] = useState<MeTab>('overview');
+  const [meTab, setMeTab] = useState<MeTab>("overview");
   const [reveal, setReveal] = useState(false);
   const [editing, setEditing] = useState(false);
   const [overrides, setOverrides] = useState(loadOverrides);
+  // A の問題モード（'free' は問題の途中で名札を出して見ている状態）
+  const [quiz, setQuiz] = useState<"off" | "on" | "free">("off");
+  const [quizSolved, setQuizSolved] = useState<Set<string>>(new Set());
+  const [quizResult, setQuizResult] = useState<QuizResult>(null);
+  const [quizHints, setQuizHints] = useState(0);
+  const [quizSkip, setQuizSkip] = useState(0);
+
+  // 「1. 全体像」（演習と確認テスト）
+  const [ov, setOv] = useState(() => initState(loadProgress()));
+  // ?demo=helmet（見た目の確認用）のときは、本当の進み具合を上書きしない
+  useEffect(() => {
+    if (new URLSearchParams(window.location.search).get("demo") !== "helmet") saveProgress(ov.progress);
+  }, [ov.progress]);
+
+  const openOverview = (go: (s: OvState) => OvState) => {
+    setTour(null);
+    setCurrent(null);
+    setOv(go);
+    setScreen("overview");
+  };
+
+  // 章の導入記事。はじめて章に入るときだけ、本編の前に出す
+  const [intro, setIntro] = useState(0);
+  const [introSeen, setIntroSeen] = useState(loadIntroSeen);
+  const openIntro = (chapter: number) => {
+    setTour(null);
+    setCurrent(null);
+    setIntro(chapter);
+    setScreen("intro");
+  };
+  /** はじめにを読んだら、その章の「次にやること」へ */
+  const beginChapter = (chapter: number) => {
+    const next = new Set(introSeen).add(CHAPTERS[chapter].id);
+    setIntroSeen(next);
+    saveIntroSeen(next);
+    if (chapter !== 0) return goStep(chapter, 0);
+    const now = overviewSteps(overviewEntry).findIndex((x) => x.state === "now");
+    if (now === 1) openOverview(goPractice);
+    else if (now === 2) openOverview(goTest);
+    else openOverview((s) => goGuide(s, 0));
+  };
+  const overviewEntry: OverviewEntry = {
+    progress: ov.progress,
+    unlocked: EDIT_ALLOWED,
+    onGuide: () => startChapter(0),
+    onFree: () => openOverview(goFree),
+    onPractice: () => openOverview(goPractice),
+    onTest: () => openOverview(goTest),
+  };
+  const startChapter = (chapter: number) => {
+    if (introSeen.has(CHAPTERS[chapter].id)) beginChapter(chapter);
+    else openIntro(chapter);
+  };
+
+  // 「1. 全体像」は、ガイドを見た後ではなく確認テストに合格したら終わり
+  const finished = new Set(done);
+  finished.delete("overview");
+  if (isPassed(ov.progress)) finished.add("overview");
 
   const stage = STAGES[stageId - 1];
-  const actors = useMemo(() => ACTORS.filter((a) => a.stage === stageId), [stageId]);
-  const trucks = useMemo(() => TRUCKS.filter((t) => t.stage === stageId), [stageId]);
+  const actors = useMemo(
+    () => ACTORS.filter((a) => a.stage === stageId),
+    [stageId],
+  );
+  const trucks = useMemo(
+    () => TRUCKS.filter((t) => t.stage === stageId),
+    [stageId],
+  );
   const selectedTruck = trucks.find((t) => t.id === truckId) ?? null;
   const hazards = useMemo(
     () =>
@@ -95,35 +200,75 @@ export default function App() {
   const selectedHazard = hazards.find((h) => h.id === hazardId) ?? null;
   const selectedActor = actors.find((a) => a.id === actorId) ?? null;
   const flow =
-    mode === 'A' && selectedActor?.role === 'me' && (meTab === 'hvac' || meTab === 'plumbing' || meTab === 'fire') ? meTab : null;
+    mode === "A" &&
+    selectedActor?.role === "me" &&
+    (meTab === "hvac" || meTab === "plumbing" || meTab === "fire")
+      ? meTab
+      : null;
+
+  const quizUnsolved = quizRoles(stageId).filter(
+    (r) => !quizSolved.has(quizKey(stageId, r)),
+  );
+  const quizCurrent = quizUnsolved.length
+    ? quizUnsolved[quizSkip % quizUnsolved.length]
+    : null;
+  const quizTags =
+    quiz === "on"
+      ? new Set(
+          actors
+            .filter((a) => quizSolved.has(quizKey(stageId, a.role)))
+            .map((a) => a.id),
+        )
+      : null;
+
+  const resetQuizTurn = () => {
+    setQuizResult(null);
+    setQuizHints(0);
+  };
+
+  const answerQuiz = (id: string) => {
+    if (quizResult?.ok || !quizCurrent) return;
+    const a = actors.find((x) => x.id === id);
+    if (!a) return;
+    if (a.role === quizCurrent) {
+      setQuizSolved((s) => new Set(s).add(quizKey(stageId, a.role)));
+      setQuizResult({ ok: true, actorId: id });
+    } else {
+      setQuizResult({ ok: false, actorId: id });
+    }
+  };
 
   const changeStage = (id: StageId) => {
     setStageId(id);
+    resetQuizTurn();
+    setQuizSkip(0);
     setHazardId(null);
     setTruckId(null);
     // 自分を選んでいたら、次の段階でも自分を選んだままにする
-    const meNext = ACTORS.find((a) => a.stage === id && a.role === 'me');
-    setActorId(selectedActor?.role === 'me' && meNext ? meNext.id : null);
+    const meNext = ACTORS.find((a) => a.stage === id && a.role === "me");
+    setActorId(selectedActor?.role === "me" && meNext ? meNext.id : null);
     setReveal(false);
   };
 
   const pickActor = (id: string | null) => {
     setActorId(id);
-    setMeTab('overview');
+    setMeTab("overview");
   };
 
   /** ガイドのステップに合わせて画面を切り替える */
   const apply = (a: Apply, key: string) => {
     setScreen(a.screen);
     setEditing(false);
-    if (a.screen === 'industry') {
+    setQuiz("off");
+    resetQuizTurn();
+    if (a.screen === "industry") {
       setInd({ ...IND_DEFAULT, ...a.ind });
       return;
     }
-    setMode(a.mode ?? 'A');
+    setMode(a.mode ?? "A");
     setStageId(a.stage ?? 1);
     setActorId(a.actor ?? null);
-    setMeTab(a.meTab ?? 'overview');
+    setMeTab(a.meTab ?? "overview");
     setTruckId(a.truck ?? null);
     setHazardId(a.hazard ?? null);
     if (a.hazard) setFound((f) => new Set(f).add(a.hazard!));
@@ -135,7 +280,10 @@ export default function App() {
   const goStep = (chapter: number, step: number) => {
     setTour({ chapter, step });
     if (chapter >= 0) setCurrent(chapter);
-    apply(tourOf(chapter).steps[step].apply, `${chapter}-${step}-${Date.now()}`);
+    apply(
+      tourOf(chapter).steps[step].apply,
+      `${chapter}-${step}-${Date.now()}`,
+    );
   };
 
   const finishChapter = (chapter: number) => {
@@ -147,18 +295,36 @@ export default function App() {
     const next = new Set(done).add(CHAPTERS[chapter].id);
     setDone(next);
     saveDone(next);
-    if (chapter < CHAPTERS.length - 1) goStep(chapter + 1, 0);
+    if (chapter < CHAPTERS.length - 1) startChapter(chapter + 1);
     else {
       setTour(null);
-      setScreen('home');
+      setScreen("home");
     }
   };
 
-  const screenName = screen === 'industry' ? '構造図' : mode === 'A' ? '職種マップ' : mode === 'B' ? '危険探し' : '搬入・搬出';
+  const sideGuide = !GUIDE_RIGHT ? null : tour ? (
+    <SideCoach
+      chapter={tour.chapter}
+      step={tour.step}
+      onStep={(i) => goStep(tour.chapter, i)}
+      onFinish={() => finishChapter(tour.chapter)}
+    />
+  ) : current !== null ? (
+    <SideFree chapter={current} onGuide={() => goStep(current, 0)} />
+  ) : null;
+
+  const screenName =
+    screen === "industry"
+      ? "構造図"
+      : mode === "A"
+        ? "職種マップ"
+        : mode === "B"
+          ? "危険探し"
+          : "搬入・搬出";
 
   const goHome = () => {
     setTour(null);
-    setScreen('home');
+    setScreen("home");
   };
 
   const patchHotspot = (id: string, patch: Partial<Hotspot>) => {
@@ -178,18 +344,38 @@ export default function App() {
         <div className="brand">
           <h1>現場まるわかり</h1>
         </div>
-        {screen !== 'home' && (
+        {screen !== "home" && (
           <>
             <button type="button" className="home-btn" onClick={goHome}>
               ← ホーム
             </button>
-            {tour ? (
+            {screen === "intro" ? (
+              <div className="where">
+                <strong>{tourLabel(intro)}</strong>
+                <span className="screen-tag">はじめに</span>
+              </div>
+            ) : screen === "overview" ? (
+              <div className="where">
+                <strong>{tourLabel(0)}</strong>
+                <span className="screen-tag">{OV_NAMES[ov.mode]}</span>
+                {ov.mode === "practice" && (
+                  <span className="where-count">
+                    クリア {ov.progress.cleared.length} / {MISSIONS.length}
+                  </span>
+                )}
+                {ov.mode === "test" && (
+                  <span className="where-count">
+                    {ov.qi + 1} / {TEST.length} 問目
+                  </span>
+                )}
+              </div>
+            ) : tour ? (
               <div className="where">
                 <strong>{tourLabel(tour.chapter)}</strong>
                 <span className="screen-tag">{screenName}</span>
                 <span className="where-bar" aria-hidden="true">
                   {tourOf(tour.chapter).steps.map((_, i) => (
-                    <i key={i} className={i <= tour.step ? 'on' : undefined} />
+                    <i key={i} className={i <= tour.step ? "on" : undefined} />
                   ))}
                 </span>
                 <span className="where-count">
@@ -197,16 +383,14 @@ export default function App() {
                 </span>
               </div>
             ) : (
-              current !== null && (
-                <div className="where">
-                  <strong>{tourLabel(current)}</strong>
-                  <span className="screen-tag">{screenName}</span>
-                </div>
-              )
+              <div className="where">
+                {current !== null && <strong>{tourLabel(current)}</strong>}
+                <span className="screen-tag">{screenName}</span>
+              </div>
             )}
           </>
         )}
-        {EDIT_ALLOWED && screen === 'site' && mode === 'B' && (
+        {EDIT_ALLOWED && screen === "site" && mode === "B" && (
           <button
             type="button"
             className="edit-toggle"
@@ -216,23 +400,72 @@ export default function App() {
               setHazardId(null);
             }}
           >
-            {editing ? '位置編集を終える' : '位置編集（開発用）'}
+            {editing ? "位置編集を終える" : "位置編集（開発用）"}
           </button>
         )}
       </header>
 
-      {screen === 'home' ? (
+      {screen === "home" ? (
         <Home
-          done={done}
-          onStart={(i) => goStep(i, 0)}
-          onFree={(i) => {
+          done={finished}
+          overview={overviewEntry}
+          onStart={startChapter}
+          onIntro={openIntro}
+          onScreen={(name) => {
             setTour(null);
-            setCurrent(i);
-            apply(CHAPTERS[i].steps[0].apply, `free-${i}-${Date.now()}`);
+            setCurrent(null);
+            apply(
+              name === "構造図"
+                ? { screen: "industry" }
+                : {
+                    screen: "site",
+                    mode:
+                      name === "職種マップ"
+                        ? "A"
+                        : name === "危険探し"
+                          ? "B"
+                          : "C",
+                    stage: 1,
+                  },
+              `screen-${name}-${Date.now()}`,
+            );
+            if (name === "職種マップ") setQuiz("on");
           }}
         />
-      ) : screen === 'industry' ? (
-        <IndustryView state={ind} onChange={(patch) => setInd((cur) => ({ ...cur, ...patch }))} onUsage={() => goStep(-1, 0)} />
+      ) : screen === "intro" ? (
+        <Intro
+          chapter={intro}
+          startLabel={
+            intro === 0
+              ? overviewNext(overviewEntry).label
+              : `ガイドを始める（${CHAPTERS[intro].steps.length}ステップ ・ 約${CHAPTERS[intro].minutes}分）`
+          }
+          onStart={() => beginChapter(intro)}
+          onHome={goHome}
+        />
+      ) : screen === "overview" ? (
+        <OverviewView
+          s={ov}
+          act={setOv}
+          onHome={goHome}
+          next={{ title: CHAPTERS[1].title, go: () => startChapter(1) }}
+        />
+      ) : screen === "industry" ? (
+        <IndustryView
+          state={ind}
+          onChange={(patch) => setInd((cur) => ({ ...cur, ...patch }))}
+          onUsage={() => goStep(-1, 0)}
+          guide={sideGuide}
+          access={
+            tour
+              ? tour.chapter >= 0
+                ? accessFor(tour.chapter, tour.step)
+                : null
+              : current !== null
+                ? accessFor(current, null)
+                : null
+          }
+        />
       ) : (
         <>
           <main className="stage-area">
@@ -245,81 +478,163 @@ export default function App() {
               found={found}
               reveal={reveal}
               editing={editing}
-              selectedId={mode === 'A' ? actorId : mode === 'C' ? truckId : hazardId}
+              selectedId={
+                mode === "A"
+                  ? quiz === "on"
+                    ? quizResult?.ok
+                      ? quizResult.actorId
+                      : null
+                    : actorId
+                  : mode === "C"
+                    ? truckId
+                    : hazardId
+              }
               flow={flow}
               focus={focus}
               focusKey={focusKey}
+              quizTags={mode === "A" ? quizTags : null}
               onHit={(id) => {
                 setFound((f) => new Set(f).add(id));
                 setHazardId(id);
               }}
-              onPickActor={pickActor}
+              onPickActor={
+                mode === "A" && quiz === "on" ? answerQuiz : pickActor
+              }
               onPickTruck={setTruckId}
               onSelect={setHazardId}
               onMove={(id, x, y) => patchHotspot(id, { x, y })}
             />
-            {mode === 'C' ? (
-              <TruckPanel stage={stage} trucks={trucks} selected={selectedTruck} onSelect={setTruckId} />
-            ) : mode === 'A' ? (
-              <RolePanel stage={stage} actors={actors} selected={selectedActor} tab={meTab} onSelect={pickActor} onTab={setMeTab} />
-            ) : editing ? (
-              <HotspotEditor
-                hazards={hazards}
-                selectedId={hazardId}
-                onSelect={setHazardId}
-                onChange={patchHotspot}
-                onClear={() => {
-                  setOverrides({});
-                  saveOverrides({});
-                }}
-              />
-            ) : (
-              <HazardPanel
-                stage={stage}
-                actors={actors}
-                hazards={hazards}
-                found={found}
-                selected={selectedHazard}
-                reveal={reveal}
-                onSelect={setHazardId}
-                onToggleReveal={() => setReveal((r) => !r)}
-                onReset={() => {
-                  setFound((f) => new Set([...f].filter((id) => !hazards.some((h) => h.id === id))));
-                  setHazardId(null);
-                }}
-              />
-            )}
+            <div className="side">
+              {sideGuide}
+              {mode === "C" ? (
+                <TruckPanel
+                  stage={stage}
+                  trucks={trucks}
+                  selected={selectedTruck}
+                  onSelect={setTruckId}
+                />
+              ) : mode === "A" && quiz === "on" ? (
+                <RoleQuiz
+                  stage={stage}
+                  actors={actors}
+                  solved={quizSolved}
+                  current={quizCurrent}
+                  result={quizResult}
+                  hints={quizHints}
+                  onHint={() => setQuizHints((h) => h + 1)}
+                  onNext={resetQuizTurn}
+                  onSkip={() => {
+                    setQuizSkip((k) => k + 1);
+                    resetQuizTurn();
+                  }}
+                  onNextStage={
+                    stageId < 7
+                      ? () => changeStage((stageId + 1) as StageId)
+                      : null
+                  }
+                  onFree={() => {
+                    setQuiz("free");
+                    pickActor(null);
+                  }}
+                />
+              ) : mode === "A" ? (
+                <RolePanel
+                  stage={stage}
+                  actors={actors}
+                  selected={selectedActor}
+                  tab={meTab}
+                  onSelect={pickActor}
+                  onTab={setMeTab}
+                  onQuiz={
+                    quiz === "free"
+                      ? () => {
+                          setQuiz("on");
+                          pickActor(null);
+                        }
+                      : undefined
+                  }
+                />
+              ) : editing ? (
+                <HotspotEditor
+                  hazards={hazards}
+                  selectedId={hazardId}
+                  onSelect={setHazardId}
+                  onChange={patchHotspot}
+                  onClear={() => {
+                    setOverrides({});
+                    saveOverrides({});
+                  }}
+                />
+              ) : (
+                <HazardPanel
+                  stage={stage}
+                  actors={actors}
+                  hazards={hazards}
+                  found={found}
+                  selected={selectedHazard}
+                  reveal={reveal}
+                  onSelect={setHazardId}
+                  onToggleReveal={() => setReveal((r) => !r)}
+                  onReset={() => {
+                    setFound(
+                      (f) =>
+                        new Set(
+                          [...f].filter(
+                            (id) => !hazards.some((h) => h.id === id),
+                          ),
+                        ),
+                    );
+                    setHazardId(null);
+                  }}
+                />
+              )}
+            </div>
           </main>
 
           <Timeline
             value={stageId}
             onChange={changeStage}
             badge={
-              mode === 'B'
+              mode === "B"
                 ? (id) => {
                     const list = HAZARDS.filter((h) => h.stage === id);
                     const n = list.filter((h) => found.has(h.id)).length;
                     return `${n}/${list.length}`;
                   }
-                : mode === 'A'
-                  ? (id) => (ACTORS.some((a) => a.stage === id && a.role === 'me') ? '● あなた' : null)
-                  : (id) => `${TRUCKS.filter((t) => t.stage === id).length}台`
+                : mode === "A" && quiz === "on"
+                  ? (id) => {
+                      const list = quizRoles(id);
+                      return `${list.filter((r) => quizSolved.has(quizKey(id, r))).length}/${list.length}`;
+                    }
+                  : mode === "A"
+                    ? (id) =>
+                        ACTORS.some((a) => a.stage === id && a.role === "me")
+                          ? "● あなた"
+                          : null
+                    : (id) => `${TRUCKS.filter((t) => t.stage === id).length}台`
             }
           />
         </>
       )}
 
-      {screen !== 'home' &&
+      {!GUIDE_RIGHT &&
+        (screen === "site" || screen === "industry") &&
         (tour ? (
           <Coach
             chapter={tour.chapter}
             step={tour.step}
-            lifted={screen === 'site'}
+            lifted={screen === "site"}
             onStep={(i) => goStep(tour.chapter, i)}
             onFinish={() => finishChapter(tour.chapter)}
           />
         ) : (
-          current !== null && <FreeCard chapter={current} lifted={screen === 'site'} onGuide={() => goStep(current, 0)} />
+          current !== null && (
+            <FreeCard
+              chapter={current}
+              lifted={screen === "site"}
+              onGuide={() => goStep(current, 0)}
+            />
+          )
         ))}
     </div>
   );

@@ -1,74 +1,206 @@
-import type { ReactNode } from 'react';
 import { Defs } from '../scene/Defs';
+import type { ScreenName } from './chapters';
 import { CHAPTERS } from './chapters';
-import { LayersThumb, SceneThumb } from './Thumbs';
+import { THUMBS } from './chapterThumbs';
+import { Helmet } from './Helmet';
+import type { OverviewEntry } from './OverviewActions';
+import { overviewNext, overviewSteps } from './OverviewActions';
 
 interface Props {
   done: Set<string>;
+  /** 「1. 全体像」の進み具合と入口 */
+  overview: OverviewEntry;
   onStart: (chapter: number) => void;
-  onFree: (chapter: number) => void;
+  /** 章の入口。まず「はじめに」を出す */
+  onIntro: (chapter: number) => void;
+  onScreen: (name: ScreenName) => void;
 }
 
-const THUMBS: Record<string, ReactNode> = {
-  overview: <SceneThumb stage={5} crop={[1000, 700, 2000]} />,
-  industry: <LayersThumb />,
-  stages: <SceneThumb stage={4} crop={[950, 760, 1500]} />,
-  people: <SceneThumb stage={6} crop={[820, 800, 900]} />,
-  me: <SceneThumb stage={5} crop={[820, 1000, 600]} />,
-  goods: <SceneThumb stage={5} crop={[330, 1100, 700]} />,
-  safety: <SceneThumb stage={4} crop={[1250, 560, 600]} />,
-  rules: <LayersThumb money />,
-};
+interface StepLink {
+  label: string;
+  state: string;
+  go?: () => void;
+}
 
-export function Home({ done, onStart, onFree }: Props) {
+/** 行の右の「ガイド → 演習 → 確認テスト」 */
+function StepLinks({ title, links }: { title: string; links: StepLink[] }) {
+  return (
+    <div className="path-links" aria-label={`${title}の進め方`}>
+      {links.map((l, k) => (
+        <button key={l.label} type="button" className={`pl is-${l.state}`} disabled={!l.go} onClick={l.go}>
+          <span className="pl-mark" aria-hidden="true">
+            {l.state === 'done' ? '✓' : k + 1}
+          </span>
+          <span className="pl-label">{l.label}</span>
+        </button>
+      ))}
+    </div>
+  );
+}
+
+const SCREENS: { name: ScreenName; desc: string }[] = [
+  { name: '構造図', desc: '業界のしくみ' },
+  { name: '職種マップ', desc: '現場の人と仕事' },
+  { name: '危険探し', desc: '現場の危険を探す' },
+  { name: '搬入・搬出', desc: 'トラックと荷物の流れ' },
+];
+
+/**
+ * ホーム。上に「次にやること」を1つだけ大きく出し、その下に全体の道のりを順番どおり並べる。
+ * 黄色のボタンは画面に1つだけ。ほかの入口は小さなリンクにする。
+ */
+export function Home({ done, overview, onStart, onIntro, onScreen }: Props) {
   const next = CHAPTERS.findIndex((c) => !done.has(c.id));
+  const steps = overviewSteps(overview);
+  const firstVisit = done.size === 0 && steps[0].state === 'now';
+
+  // 章ごとの段階（ガイド → 演習 → 確認テスト）。2章以降の演習・確認テストはまだない
+  const rows = CHAPTERS.map((c, i) => {
+    const isDone = done.has(c.id);
+    const links: StepLink[] =
+      c.id === 'overview'
+        ? steps.map((s) => ({
+            label: s.label === '使い方ガイド' ? 'ガイド' : s.label === '確認テスト' && s.count ? `確認テスト ${s.count}` : s.label,
+            state: s.state,
+            go: s.state === 'locked' ? undefined : s.go,
+          }))
+        : [
+            { label: 'ガイド', state: isDone ? 'done' : i === next ? 'now' : 'todo', go: () => onStart(i) },
+            { label: '演習', state: 'locked' },
+            { label: '確認テスト', state: 'locked' },
+          ];
+    // ガイド・演習・確認テストを全部終えたら、番号の代わりにヘルメット
+    return { c, i, isDone, links, mastered: links.every((l) => l.state === 'done') };
+  });
+
+  // 続きから：今の章の、次にやる段階へ直接行く
+  const lead =
+    next === 0
+      ? { no: 1, title: CHAPTERS[0].title, ...overviewNext(overview) }
+      : next > 0
+        ? {
+            no: next + 1,
+            title: CHAPTERS[next].title,
+            what: 'ガイド',
+            text: CHAPTERS[next].summary,
+            label: `ガイドで見る（${CHAPTERS[next].steps.length}ステップ ・ 約${CHAPTERS[next].minutes}分）`,
+            go: () => onStart(next),
+          }
+        : null;
+
   return (
     <div className="home">
       <svg width={0} height={0} style={{ position: 'absolute' }} aria-hidden="true">
         <Defs />
       </svg>
-      <section className="home-hero">
-        <div>
-          <p className="eyebrow">この教材の歩き方</p>
-          <h2>建物ができる流れの中で、あなたが「いつ・誰と・何を」するのか</h2>
-          <p>
-            まず全体像をざっと見てから、業界のしくみ → 現場 → あなたの仕事 → 物 → 安全 → ルール、の順に詳しく見ていきます。
-            各章はガイドつきで、画面が自動で切り替わります。気になる章から始めてもかまいません。
-          </p>
+
+      <section className="home-now" aria-labelledby="home-now-title">
+        <h2 id="home-now-title" className="home-now-title">
+          現在地
+        </h2>
+        {/* 8つの章と総合テストの道のり。今いる章を黄色で示す */}
+        <ol className="home-track">
+          {rows.map(({ c, i, mastered }) => (
+            <li key={c.id} className={[mastered ? 'is-done is-mastered' : '', i === next ? 'is-now' : ''].join(' ')}>
+              <button type="button" onClick={() => onIntro(i)} title={`${i + 1}. ${c.title}`} aria-current={i === next ? 'step' : undefined}>
+                <span className="home-track-mark" aria-hidden="true">
+                  {mastered ? <Helmet /> : i + 1}
+                </span>
+                <span className="home-track-label">{c.title}</span>
+              </button>
+            </li>
+          ))}
+          <li className="is-later">
+            <span className="home-track-mark" aria-hidden="true">
+              ★
+            </span>
+            <span className="home-track-label">総合テスト</span>
+          </li>
+        </ol>
+
+        <div className="home-continue">
+          {lead ? (
+            <>
+              <div>
+                <p className="eyebrow">{firstVisit ? 'まずはここから' : '続きから'}</p>
+                <p className="home-continue-what">
+                  <strong>
+                    {lead.no}. {lead.title}
+                  </strong>
+                  <span>{firstVisit ? 'はじめに・使い方ガイド' : lead.what}</span>
+                </p>
+              </div>
+              <button type="button" className="primary home-go" onClick={firstVisit ? () => onIntro(0) : lead.go}>
+                {firstVisit ? 'はじめる' : lead.label}
+              </button>
+            </>
+          ) : (
+            <div>
+              <p className="eyebrow">ぜんぶ見終わりました</p>
+              <p className="home-continue-what">
+                <strong>お疲れさまでした</strong>
+                <span>見直したい章を、下の一覧から選べます。</span>
+              </p>
+            </div>
+          )}
         </div>
       </section>
 
-      <ol className="road">
-        {CHAPTERS.map((c, i) => (
-          <li key={c.id} className={[done.has(c.id) ? 'is-done' : '', i === next ? 'is-next' : ''].join(' ')}>
-            <div className="road-thumb">{THUMBS[c.id]}</div>
-            <div className="road-body">
-              <p className="road-no">
-                <span>{i + 1}</span>
-                {done.has(c.id) ? '見終わった' : i === next ? 'おすすめ：次はここ' : `約${c.minutes}分`}
-              </p>
-              <h3>{c.title}</h3>
-              <p className="road-sum">{c.summary}</p>
-              <p className="road-where">
-                使う画面
-                {c.where.map((w) => (
-                  <span key={w} className="screen-tag">
-                    {w}
-                  </span>
-                ))}
-              </p>
-              <div className="road-actions">
-                <button type="button" className="primary" onClick={() => onStart(i)}>
-                  ガイドで見る（{c.steps.length}ステップ）
-                </button>
-                <button type="button" onClick={() => onFree(i)}>
-                  自由に見る
-                </button>
-              </div>
-            </div>
-          </li>
-        ))}
+      <h3 className="path-title">8つの章</h3>
+      <ol className="path">
+        {rows.map(({ c, i, links, mastered }) => {
+          return (
+            <li
+              key={c.id}
+              aria-current={i === next ? 'step' : undefined}
+              className={[mastered ? 'is-done is-mastered' : '', i === next ? 'is-next' : ''].join(' ')}
+            >
+              <button type="button" className="path-main" onClick={() => onIntro(i)}>
+                <span className="path-thumb" aria-hidden="true">
+                  {THUMBS[c.id]}
+                </span>
+                <span className="path-no" aria-hidden="true" title={mastered ? `${c.title}をクリア` : undefined}>
+                  {mastered ? <Helmet /> : i + 1}
+                </span>
+                <span className="path-body">
+                  <strong>
+                    {c.title}
+                    {mastered && <span className="sr-only">（クリア）</span>}
+                  </strong>
+                  <span>{c.summary}</span>
+                </span>
+              </button>
+              <StepLinks title={c.title} links={links} />
+            </li>
+          );
+        })}
+        <li className="is-later">
+          <div className="path-main">
+            <span className="path-thumb" aria-hidden="true" />
+            <span className="path-no" aria-hidden="true">
+              ★
+            </span>
+            <span className="path-body">
+              <strong>総合テスト（準備中）</strong>
+              <span>全部の章を終えたあとに、章をまたいだ問題を解きます。</span>
+            </span>
+          </div>
+        </li>
       </ol>
+
+      <details className="screen-pick">
+        <summary>章を通さず、画面を直接ひらく</summary>
+        <ul>
+          {SCREENS.map((sc) => (
+            <li key={sc.name}>
+              <button type="button" onClick={() => onScreen(sc.name)}>
+                <span className="screen-tag">{sc.name}</span>
+                <span className="screen-pick-desc">{sc.desc}</span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      </details>
       <p className="home-note">※ 安全ルール・法令の数値、説明の文言は、専門家の確認前の仮の内容です。</p>
     </div>
   );

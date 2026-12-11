@@ -5,10 +5,13 @@ import { RULES } from './rules';
 interface Props {
   selected: RuleId | null;
   onPick: (id: RuleId | null) => void;
+  /** まだ使えない（未解放） */
+  disabled?: boolean;
+  className?: string;
 }
 
 /** ⑤ ルールのドロップダウン。押すと下に一覧が開く */
-export function RuleMenu({ selected, onPick }: Props) {
+export function RuleMenu({ selected, onPick, disabled = false, className }: Props) {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
   const current = RULES.find((r) => r.id === selected);
@@ -30,10 +33,11 @@ export function RuleMenu({ selected, onPick }: Props) {
   }, [open]);
 
   return (
-    <div className="rule-menu" ref={ref}>
-      <button type="button" className="rule-menu-btn" aria-expanded={open} aria-haspopup="listbox" onClick={() => setOpen((o) => !o)}>
+    <div className={['rule-menu', className].join(' ')} ref={ref}>
+      <button type="button" className="rule-menu-btn" disabled={disabled} aria-expanded={open} aria-haspopup="listbox" onClick={() => setOpen((o) => !o)}>
         <span className="num-badge">5</span>
         ルール{current ? `：${current.name}` : ''}
+        {disabled && <small className="soon">未解放</small>}
         <span className="caret" aria-hidden="true">
           ▾
         </span>

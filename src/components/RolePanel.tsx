@@ -16,6 +16,8 @@ interface Props {
   tab: MeTab;
   onSelect: (id: string | null) => void;
   onTab: (tab: MeTab) => void;
+  /** 問題モードから来たとき：問題に戻る */
+  onQuiz?: () => void;
 }
 
 export type MeTab = 'overview' | FlowKind | 'process';
@@ -34,7 +36,11 @@ function ActorCloseup({ actor }: { actor: Actor }) {
   const marks: { x: number; y: number; text: string }[] = [];
   if (w) {
     const at = (a: Parameters<typeof workerAnchor>[1]) => workerAnchor(w, a);
-    marks.push({ x: at('helmet')[0], y: at('helmet')[1] + 2, text: w.helmetLine ? 'ヘルメット（ライン入り）' : 'ヘルメット（社名ステッカー）' });
+    marks.push({
+      x: at('helmet')[0],
+      y: at('helmet')[1] + 2,
+      text: w.helmetLine ? 'ヘルメット（ライン入り）' : 'ヘルメット（社名ステッカー）',
+    });
     if (w.armband) marks.push({ x: at('armband')[0], y: at('armband')[1], text: '腕章' });
     if (w.harness && w.harness !== 'none') marks.push({ x: at('chest')[0], y: at('chest')[1], text: 'フルハーネス' });
     if (w.vest) marks.push({ x: at('chest')[0], y: at('chest')[1], text: '反射ベスト' });
@@ -169,7 +175,7 @@ function ProcessTab({ stageId }: { stageId: StageId }) {
   );
 }
 
-export function RolePanel({ stage, actors, selected, tab, onSelect, onTab }: Props) {
+export function RolePanel({ stage, actors, selected, tab, onSelect, onTab, onQuiz }: Props) {
   if (selected) {
     const r = ROLES[selected.role];
     const me = selected.role === 'me';
@@ -212,7 +218,9 @@ export function RolePanel({ stage, actors, selected, tab, onSelect, onTab }: Pro
               ))}
             </div>
           )}
-          {(!me || tab === 'overview') && <Basics actor={selected} current={stage.id} mechTitle={me ? 'この仕事の特徴' : '管工事との関わり'} />}
+          {(!me || tab === 'overview') && (
+            <Basics actor={selected} current={stage.id} mechTitle={me ? 'この仕事の特徴' : '管工事との関わり'} />
+          )}
           {me && (tab === 'hvac' || tab === 'plumbing' || tab === 'fire') && <SystemTab kind={tab} stageId={stage.id} />}
           {me && tab === 'process' && <ProcessTab stageId={stage.id} />}
           <p className="provisional">※ 説明の文言は仮です（一般的な例。会社・現場によって異なります）</p>
@@ -227,6 +235,13 @@ export function RolePanel({ stage, actors, selected, tab, onSelect, onTab }: Pro
     <aside className="panel">
       <p className="eyebrow">A. 職種マップ</p>
       <h2>{stage.name}</h2>
+      {onQuiz && (
+        <p className="quiz-free">
+          <button type="button" onClick={onQuiz}>
+            問題に戻る
+          </button>
+        </p>
+      )}
       <p className="summary">{stage.summary}</p>
       {!hasMe && (
         <p className="note">
@@ -240,7 +255,7 @@ export function RolePanel({ stage, actors, selected, tab, onSelect, onTab }: Pro
           return (
             <li key={a.id}>
               <button type="button" className={a.role === 'me' ? 'is-me' : undefined} onClick={() => onSelect(a.id)}>
-                <strong>{a.role === 'me' ? 'あなた（管工事の施工管理）' : r.name}</strong>
+                <strong>{a.role === 'me' ? '管工事の施工管理（あなた）' : r.name}</strong>
                 <span>{a.doing}</span>
               </button>
             </li>

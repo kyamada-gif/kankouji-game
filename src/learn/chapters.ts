@@ -1,6 +1,7 @@
 import type { Mode, StageId } from '../types';
 import type { MeTab } from '../components/RolePanel';
 import type { IndState } from '../industry/indState';
+import type { Feature } from './unlock';
 
 /** ガイドの1ステップが画面をどう切り替えるか */
 export interface Apply {
@@ -22,6 +23,8 @@ export interface Step {
   title: string;
   text: string;
   apply: Apply;
+  /** 構造図で、このステップから使えるようにする操作（apply で使うもの以外） */
+  unlocks?: Feature[];
 }
 
 export type ScreenName = '構造図' | '職種マップ' | '危険探し' | '搬入・搬出';
@@ -43,41 +46,11 @@ export const CHAPTERS: Chapter[] = [
   {
     id: 'overview',
     title: '全体像',
-    summary: '建物は、たくさんの会社と7つの段階でできている。まずはざっと全体を見る。',
-    where: ['構造図', '職種マップ'],
-    minutes: 3,
-    steps: [
-      {
-        title: 'まず、この図を見てみましょう',
-        text: '建物は1社ではつくれません。発注者から職人まで、6つの立場の会社が「上から下へ」仕事を渡してつくります。図の帯が、その立場の層です。',
-        apply: { screen: 'industry', ind: {} },
-      },
-      {
-        title: 'あなたはここにいる',
-        text: 'あなたの会社は右側の「人材派遣会社」。青い矢印の先、派遣先の会社で施工管理として働きます。青い印があなたです。',
-        apply: { screen: 'industry', ind: { flow: 'people' } },
-      },
-      {
-        title: '現場では建物が7段階で育つ',
-        text: '断面図で、建物が育っていく様子を見ます。下のスライダーで1〜7を切り替えられます。今は「1. 着工・仮設」。',
-        apply: { screen: 'site', mode: 'A', stage: 1, focus: ALL },
-      },
-      {
-        title: '骨組みをつくる',
-        text: '「4. 地上躯体」。鉄筋・型枠・コンクリートで1フロアずつ上へ。設備のための穴（スリーブ）もこの時期に入れます。',
-        apply: { screen: 'site', mode: 'A', stage: 4, focus: ALL },
-      },
-      {
-        title: '設備が入る',
-        text: '「5. 外装・設備前半」。天井裏に配管・ダクト・ケーブルが入ります。管工事がいちばん忙しい時期です。',
-        apply: { screen: 'site', mode: 'A', stage: 5, focus: ALL },
-      },
-      {
-        title: 'この教材で学ぶこと',
-        text: '「7. 引渡し」まで進むと建物が完成します。次の章から、業界のしくみ → 現場 → あなたの仕事 → 物 → 安全 → ルール、の順に詳しく見ていきます。',
-        apply: { screen: 'site', mode: 'A', stage: 7, focus: ALL },
-      },
-    ],
+    summary: '1つの建物に関わる会社のつながりと、自分の立場を知る。',
+    // 演習と確認テストで学ぶ章。中身は src/overview にある
+    where: [],
+    minutes: 0,
+    steps: [],
   },
   {
     id: 'industry',
@@ -347,18 +320,21 @@ export const CHAPTERS: Chapter[] = [
       },
       {
         title: '④ 分離発注だと',
-        text: '「発注方式」を「分離発注」にしました。設備工事を発注者が直接サブコンに出すので、段が1つ減ります。箱が動くのを見てみましょう。',
+        text: '「発注方式」を「分離発注」にしました。設備工事を発注者が直接サブコンに出すので、段が1つ減ります。図が組み変わるのを見てみましょう。',
         apply: { screen: 'industry', ind: { flow: 'money', method: 'separate' } },
+        unlocks: ['method:lump'],
       },
       {
         title: '契約の流れ',
-        text: '誰と誰が契約しているか。あなたと派遣先の間は「労働者派遣契約」です。',
+        text: '誰と誰が契約しているか。あなたと派遣先の間は「労働者派遣契約」です。「物」を選ぶと、材料や機器の流れも見られます。',
         apply: { screen: 'industry', ind: { flow: 'contract' } },
+        unlocks: ['flow:goods'],
       },
       {
         title: '設計施工一括とJV',
         text: 'ゼネコンが設計もする方式や、複数のゼネコンが組む方式もあります。',
         apply: { screen: 'industry', ind: { method: 'jv', flow: 'contract' } },
+        unlocks: ['method:designBuild'],
       },
       {
         title: '⑤ ルール：丸投げの禁止',
@@ -393,8 +369,8 @@ export const USAGE_TOUR: Chapter = {
   minutes: 2,
   steps: [
     {
-      title: '① 図の層や会社の箱を押す',
-      text: '図には、発注者から職人まで6つの層が上から並んでいます。層や会社の箱を押すと、右のパネルにその立場の説明と代表企業が出ます。今は「元請（ゼネコン）」を開いています。',
+      title: '① 図の層や会社を押す',
+      text: '図には、発注者から職人まで6つの層が上から並んでいます。層や会社を押すと、右のパネルにその立場の説明と代表企業が出ます。今は「元請（ゼネコン）」を開いています。',
       apply: { screen: 'industry', ind: { panel: { type: 'layer', id: 'gc' } } },
     },
     {

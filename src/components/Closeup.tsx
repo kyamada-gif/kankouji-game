@@ -22,34 +22,70 @@ export function Closeup({ bounds, marks, label }: Props) {
   const vy = cy - h / 2;
   const fs = w / 22;
 
-  const left = marks.filter((m) => m.x < cx);
-  const right = marks.filter((m) => m.x >= cx);
+  // 1文字あたりの幅の目安と、1行に入る文字数
+  const cw = fs * 1.02;
+  const maxChars = Math.max(6, Math.floor((w * 0.9) / cw));
+  const lineH = fs * 1.3;
 
-  const draw = (list: typeof marks, side: 'l' | 'r') =>
-    list.map((m, i) => {
-      const lx = side === 'l' ? vx + w * 0.03 : vx + w * 0.97;
-      const ly = vy + fs * 1.5 + i * fs * 1.7;
-      const tw = m.text.length * fs * 1.02;
-      const endX = side === 'l' ? lx + tw : lx - tw;
-      return (
-        <g key={`${side}${i}`}>
-          <path d={`M${endX + (side === 'l' ? fs * 0.3 : -fs * 0.3)} ${ly - fs * 0.35} L${m.x} ${m.y}`} stroke="#f2b705" strokeWidth={fs * 0.12} fill="none" />
-          <circle cx={m.x} cy={m.y} r={fs * 0.45} fill="none" stroke="#f2b705" strokeWidth={fs * 0.15} />
-          <rect x={side === 'l' ? lx - fs * 0.3 : endX - fs * 0.3} y={ly - fs * 1.05} width={tw + fs * 0.6} height={fs * 1.4} rx={fs * 0.25} fill="#14171a" fillOpacity={0.88} />
-          <text x={lx} y={ly} fontSize={fs} fill="#fff" textAnchor={side === 'l' ? 'start' : 'end'} fontWeight={700} fontFamily="'Hiragino Sans','Noto Sans JP',sans-serif">
-            {m.text}
-          </text>
-        </g>
-      );
-    });
+  // ラベルは左右に寄せつつ、1つずつ別の行に積む（重ならない）
+  let cursor = vy + fs * 1.5;
+  const labels = marks.map((m, i) => {
+    const side: 'l' | 'r' = m.x < cx ? 'l' : 'r';
+    const lines = wrap(m.text, maxChars);
+    const y0 = cursor;
+    cursor += lines.length * lineH + fs * 0.55;
+    const tw = Math.max(...lines.map((l) => l.length)) * cw;
+    const lx = side === 'l' ? vx + w * 0.03 : vx + w * 0.97;
+    const bx = side === 'l' ? lx - fs * 0.3 : lx - tw - fs * 0.3;
+    const bw = tw + fs * 0.6;
+    const bh = (lines.length - 1) * lineH + fs * 1.4;
+    const by = y0 - fs * 1.05;
+    const sx = side === 'l' ? bx + bw : bx;
+    const sy = by + bh / 2;
+    return (
+      <g key={i}>
+        <path d={`M${sx} ${sy} L${m.x} ${m.y}`} stroke="#f2b705" strokeWidth={fs * 0.12} fill="none" />
+        <circle cx={m.x} cy={m.y} r={fs * 0.45} fill="none" stroke="#f2b705" strokeWidth={fs * 0.15} />
+        <rect x={bx} y={by} width={bw} height={bh} rx={fs * 0.25} fill="#14171a" fillOpacity={0.88} />
+        <text
+          x={lx}
+          y={y0}
+          fontSize={fs}
+          fill="#fff"
+          textAnchor={side === 'l' ? 'start' : 'end'}
+          fontWeight={700}
+          fontFamily="'Hiragino Sans','Noto Sans JP',sans-serif"
+        >
+          {lines.map((l, j) => (
+            <tspan key={j} x={lx} dy={j === 0 ? 0 : lineH}>
+              {l}
+            </tspan>
+          ))}
+        </text>
+      </g>
+    );
+  });
 
   return (
     <figure className="closeup">
       <svg viewBox={`${vx} ${vy} ${w} ${h}`} role="img" aria-label={label}>
         <use href="#scene-root" />
-        {draw(left, 'l')}
-        {draw(right, 'r')}
+        {labels}
       </svg>
     </figure>
   );
+}
+
+/** 長い文を行に分ける。「（」の手前で切れるならそこで切る */
+function wrap(text: string, max: number): string[] {
+  const out: string[] = [];
+  let rest = text;
+  while (rest.length > max) {
+    const p = rest.lastIndexOf('（', max);
+    const cut = p > 0 ? p : max;
+    out.push(rest.slice(0, cut));
+    rest = rest.slice(cut);
+  }
+  out.push(rest);
+  return out;
 }

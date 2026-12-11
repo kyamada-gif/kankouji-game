@@ -1,0 +1,145 @@
+import { useEffect, useRef, useState } from 'react';
+import { MISSIONS } from './content';
+import type { OvState } from './engine';
+import { goFree, goGuide, goMission, goPractice, goTest, guideHit, isCleared, pickLine, pickNode } from './engine';
+import { FreePanel } from './FreePanel';
+import { GUIDE, guideView } from './guide';
+import { GuidePanel } from './GuidePanel';
+import { isScene, linesOf } from './lines';
+import { MapBoard } from './MapBoard';
+import type { Flow, Method } from './map';
+import { PracticePanel } from './PracticePanel';
+import { ResultView } from './ResultView';
+import { TestPanel } from './TestPanel';
+
+export type Act = (f: (s: OvState) => OvState) => void;
+
+interface Props {
+  s: OvState;
+  act: Act;
+  onHome: () => void;
+  /** 合格した後に進む、次の章 */
+  next: { title: string; go: () => void };
+}
+
+/** 見本の動きの時計。ステップが変わると 0 に戻る */
+function useClock(running: boolean, step: number) {
+  const [clock, setClock] = useState({ step, t: 0 });
+  useEffect(() => {
+    if (!running) return;
+    const from = performance.now();
+    setClock({ step, t: 0 });
+    const id = setInterval(() => setClock({ step, t: performance.now() - from }), 150);
+    return () => clearInterval(id);
+  }, [running, step]);
+  return clock.step === step ? clock.t : 0;
+}
+
+const FLOWS: [Flow, string][] = [
+  ['none', 'なし'],
+  ['goods', '物'],
+  ['money', 'お金'],
+  ['talk', '相談'],
+  ['order', '指示'],
+];
+const METHODS: [Method, string][] = [
+  ['lump', '一括'],
+  ['separate', '分離'],
+];
+
+function MapControls({ s, act }: { s: OvState; act: Act }) {
+  if (s.mode === 'test') return <p>線のないマップです。並び順に意味はありません。</p>;
+  if (isScene(s)) return <strong>{MISSIONS[s.mi].kind === 'rewire' ? '今の図：一括発注のお金の流れ' : 'ある1日に出された指示'}</strong>;
+
+  if (s.mode === 'guide') {
+    const g = GUIDE[s.step];
+    const flow = guideView(s.step, 0, s.stepOk, s.stepCount).flow;
+    return (
+      <div className="ov-seg" role="group" aria-label="線">
+        <span>線</span>
+        {FLOWS.slice(0, 2).map(([id, label]) => (
+          <button
+            key={id}
+            type="button"
+            aria-pressed={flow === id}
+            className={g.need === `flow:${id}` && !s.stepOk ? 'is-pulse' : undefined}
+            onClick={() => act((c) => guideHit(c, `flow:${id}`))}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+    );
+  }
+
+  const { progress } = s;
+  const open: Record<Flow, boolean> = {
+    none: true,
+    goods: true,
+    money: true,
+    talk: MISSIONS.some((m) => m.show.lines && isCleared(progress, m.no)),
+    order: isCleared(progress, 8),
+  };
+  return (
+    <>
+      <div className="ov-seg" role="group" aria-label="線">
+        <span>線</span>
+        {FLOWS.map(([id, label]) => (
+          <button key={id} type="button" aria-pressed={s.flow === id} disabled={!open[id]} onClick={() => act((c) => ({ ...c, flow: id, method: 'lump' }))}>
+            {label}
+            {!open[id] && <small>未解放</small>}
+          </button>
+        ))}
+      </div>
+      <div className="ov-seg" role="group" aria-label="発注">
+        <span>発注</span>
+        {METHODS.map(([id, label]) => {
+          const ok = id === 'lump' || isCleared(progress, 2);
+          return (
+            <button key={id} type="button" aria-pressed={s.method === id} disabled={!ok} onClick={() => act((c) => ({ ...c, flow: 'money', method: id }))}>
+              {label}
+              {!ok && <small>未解放</small>}
+            </button>
+          );
+        })}
+      </div>
+    </>
+  );
+}
+
+/** 「1. 全体像」：使い方ガイド・自由に触る・演習・確認テスト */
+export function OverviewView({ s, act, onHome, next }: Props) {
+  const t = useClock(s.mode === 'guide' && !s.stepOk && !GUIDE[s.step].last, s.step);
+  const guide = s.mode === 'guide' ? guideView(s.step, t, s.stepOk, s.stepCount) : null;
+  const top = useRef<HTMLElement>(null);
+
+  // 問題や画面が変わったら、上から読めるように戻す
+  useEffect(() => {
+    top.current?.scrollTo(0, 0);
+  }, [s.mode, s.mi, s.qi]);
+
+  if (s.mode === 'result')
+    return (
+      <main className="ov ov-result" ref={top}>
+        <ResultView s={s} onMission={(i) => act((c) => goMission(c, i))} onRetry={() => act(goTest)} onHome={onHome} next={next} />
+      </main>
+    );
+
+  const lines = linesOf(s, guide);
+  return (
+    <main className="ov" ref={top}>
+      <section className="ov-main" aria-label="会社のマップ">
+        <div className="ov-controls">
+          <MapControls s={s} act={act} />
+        </div>
+        <MapBoard s={s} guide={guide} lines={lines} onNode={(id) => act((c) => pickNode(c, id))} onLine={(k, added) => act((c) => pickLine(c, k, added))} />
+      </section>
+      <aside className="ov-aside">
+        {s.mode === 'guide' && guide && <GuidePanel s={s} act={act} view={guide} onPractice={() => act(goPractice)} onFree={() => act(goFree)} />}
+        {s.mode === 'free' && <FreePanel s={s} lines={lines} onPractice={() => act(goPractice)} onGuide={() => act((c) => goGuide(c, 0))} />}
+        {s.mode === 'practice' && <PracticePanel s={s} act={act} />}
+        {s.mode === 'test' && <TestPanel s={s} act={act} item={s.tests[s.qi]} />}
+      </aside>
+    </main>
+  );
+}

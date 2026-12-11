@@ -1,0 +1,999 @@
+/* 「1. 全体像」：会社のマップ、使い方ガイド、演習、確認テスト */
+:root {
+  --ov-box: #ffffff;
+  --ov-box-line: #bdb9b0;
+  --ov-band: #f8f7f3;
+  --ov-side: #f3f5f9;
+  --ov-pick: #e6eefc;
+  --ov-blue: #2e63c8;
+  --ov-blue-text: #2450a3;
+  --ov-ok: #1f6b3f;
+  --ov-ok-bg: #e2f1e7;
+  --ov-ng: #c8322b;
+  --ov-half: #8a6100;
+  --ov-money: #b88a00;
+  --ov-order: #2e7d4f;
+  --ov-talk: #2e63c8;
+  --ov-goods: #9a6a32;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) {
+    --ov-box: #2c3035;
+    --ov-box-line: #5d6269;
+    --ov-band: #202327;
+    --ov-side: #262c37;
+    --ov-pick: #2b3c60;
+    --ov-blue: #6f9bf0;
+    --ov-blue-text: #a3c0f7;
+    --ov-ok: #7fcf9c;
+    --ov-ok-bg: #23402e;
+    --ov-ng: #f0827b;
+    --ov-half: #e0b64a;
+    --ov-money: #dcae26;
+    --ov-order: #62b883;
+    --ov-talk: #6f9bf0;
+    --ov-goods: #cf9a5e;
+  }
+}
+
+.ov {
+  grid-row: 2 / 4;
+  overflow-y: auto;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  align-content: flex-start;
+  gap: 20px;
+  padding: 18px 24px 28px;
+}
+
+.ov p,
+.ov h2,
+.ov h3 {
+  margin: 0;
+}
+
+.ov h2 {
+  font-size: 18px;
+  line-height: 1.45;
+}
+
+.ov-main {
+  flex: 1 1 640px;
+  min-width: 0;
+  display: grid;
+  gap: 10px;
+}
+
+.ov-aside {
+  flex: 0 1 360px;
+  min-width: min(300px, 100%);
+  display: grid;
+  gap: 14px;
+}
+
+.ov-note,
+.ov-theme {
+  font-size: 12.5px;
+  color: var(--ink-2);
+}
+
+.ov-card {
+  display: grid;
+  gap: 12px;
+  padding: 18px 20px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface);
+  font-size: 14px;
+  line-height: 1.75;
+}
+
+.ov-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.ov-stack {
+  display: grid;
+  gap: 8px;
+}
+
+.ov-wide {
+  min-width: 120px;
+}
+
+.ov-btn {
+  padding: 8px 14px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface-2);
+  font-size: 14px;
+}
+
+.ov-btn:disabled {
+  opacity: 0.5;
+}
+
+.ov-link {
+  justify-self: start;
+  padding: 4px 0;
+  border: 0;
+  background: none;
+  color: var(--ov-blue-text);
+  font-size: 13px;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+/* ---------- 線の切り替え ---------- */
+.ov-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 20px;
+  min-height: 36px;
+  font-size: 14px;
+}
+
+.ov-controls p {
+  font-size: 13px;
+  color: var(--ink-2);
+}
+
+.ov-seg {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-self: start;
+  gap: 2px;
+}
+
+.ov-seg > span {
+  margin-right: 6px;
+  font-size: 12.5px;
+  color: var(--ink-2);
+}
+
+.ov-seg button {
+  min-height: 34px;
+  padding: 0 12px;
+  border: 1px solid transparent;
+  border-radius: 7px;
+  background: color-mix(in srgb, var(--ink) 7%, transparent);
+  font-size: 13px;
+}
+
+.ov-seg button[aria-pressed='true'] {
+  border-color: var(--ink-2);
+  background: var(--surface);
+  font-weight: 700;
+}
+
+.ov-seg button:disabled {
+  color: var(--ink-2);
+}
+
+.ov-seg small {
+  margin-left: 4px;
+  font-size: 11px;
+}
+
+/* ---------- マップ（長さは幅に合わせて伸び縮みする） ---------- */
+.ov-scroll {
+  overflow-x: auto;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+
+.ov-map {
+  position: relative;
+  min-width: 680px;
+  aspect-ratio: 1080 / 690;
+  container-type: inline-size;
+  overflow: hidden;
+  background: var(--surface);
+}
+
+.ov-band,
+.ov-side {
+  position: absolute;
+  left: 0;
+  width: 83.5cqw;
+}
+
+.ov-band:nth-child(even) {
+  background: var(--ov-band);
+}
+
+.ov-side {
+  left: 83.8cqw;
+  top: 0;
+  width: 16.2cqw;
+  height: 100%;
+  background: var(--ov-side);
+}
+
+.ov-band span,
+.ov-side span {
+  position: absolute;
+  left: 1cqw;
+  top: 0.4cqw;
+  font-size: max(10px, 1.05cqw);
+  color: var(--ink-2);
+}
+
+.ov-node {
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  height: 4.6cqw;
+  padding: 0 2px;
+  border: 1.5px solid var(--ov-box-line);
+  border-radius: 8px;
+  background: var(--ov-box);
+  line-height: 1.25;
+  text-align: center;
+}
+
+.ov-node:hover {
+  border-color: var(--ink);
+}
+
+.ov-node strong {
+  font-size: max(10px, 1.2cqw);
+}
+
+.ov-node small {
+  font-size: max(9px, 0.95cqw);
+  color: var(--ink-2);
+}
+
+@container (max-width: 840px) {
+  .ov-node small {
+    display: none;
+  }
+}
+
+.ov-node.is-info {
+  border-color: var(--ink);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--ink) 14%, transparent);
+}
+
+.ov-node.is-you {
+  border-color: var(--ov-blue);
+  background: color-mix(in srgb, var(--ov-pick) 50%, var(--ov-box));
+}
+
+.ov-node.is-picked {
+  border-color: var(--ov-blue);
+  background: var(--ov-pick);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--ov-blue) 24%, transparent);
+}
+
+.ov-node.is-glide {
+  z-index: 2;
+  transition:
+    left 1.4s ease-in-out,
+    top 1.4s ease-in-out;
+}
+
+.ov-badge,
+.ov-told {
+  position: absolute;
+  color: #fff;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.ov-badge {
+  right: -9px;
+  top: -9px;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 4px;
+  border-radius: 10px;
+  background: #2e63c8;
+  line-height: 20px;
+}
+
+.ov-told {
+  left: 50%;
+  top: -15px;
+  transform: translateX(-50%);
+  padding: 0 7px;
+  border-radius: 4px;
+  background: #1f6b3f;
+  line-height: 18px;
+  white-space: nowrap;
+}
+
+.ov-line {
+  position: absolute;
+  height: 0;
+  transform-origin: 0 50%;
+}
+
+.ov-line.is-dim {
+  opacity: 0.15;
+}
+
+.ov-line.is-del {
+  opacity: 0.7;
+}
+
+.ov-line i {
+  position: absolute;
+  left: 0;
+  right: calc(var(--head) * 1.6 - 1px);
+  top: calc(var(--w) / -2);
+  height: var(--w);
+  background: var(--c);
+}
+
+.ov-line i.is-dash {
+  background: repeating-linear-gradient(90deg, var(--c) 0 8px, transparent 8px 14px);
+}
+
+.ov-line b {
+  position: absolute;
+  right: 0;
+  top: calc(var(--head) * -1);
+  border: var(--head) solid transparent;
+  border-right: 0;
+  border-left: calc(var(--head) * 1.6) solid var(--c);
+}
+
+.ov-line button {
+  position: absolute;
+  left: 0;
+  top: -13px;
+  width: 100%;
+  height: 26px;
+  padding: 0;
+  border: 0;
+  border-radius: 13px;
+  background: none;
+}
+
+.ov-line button:hover {
+  background: color-mix(in srgb, var(--ov-blue) 18%, transparent);
+}
+
+.ov-label {
+  position: absolute;
+  z-index: 2;
+  transform: translate(-50%, -50%);
+  padding: 1px 6px;
+  border: 1px solid var(--c);
+  border-radius: 4px;
+  background: var(--ov-box);
+  font-size: max(10px, 1cqw);
+  font-weight: 700;
+  line-height: 1.5;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.ov-label.is-hit {
+  pointer-events: auto;
+  cursor: pointer;
+}
+
+.ov-label.is-del {
+  color: var(--ov-ng);
+}
+
+.ov-label.is-sel {
+  border-color: #2e63c8;
+  background: #2e63c8;
+  color: #fff;
+}
+
+/* ---------- ガイドの動き ---------- */
+.ov-bubble {
+  position: absolute;
+  z-index: 3;
+  pointer-events: none;
+  transition:
+    left 0.9s ease-in-out,
+    top 0.9s ease-in-out;
+}
+
+.ov-bubble span {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  padding: 2px 10px;
+  border-radius: 6px;
+  background: #2e63c8;
+  color: #fff;
+  font-size: max(11px, 1.25cqw);
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.ov-cursor {
+  position: absolute;
+  z-index: 3;
+  width: 30px;
+  height: 30px;
+  pointer-events: none;
+  transition:
+    left 0.8s ease-in-out,
+    top 0.8s ease-in-out;
+}
+
+.ov-cursor svg {
+  position: absolute;
+  inset: 0;
+}
+
+.ov-cursor i {
+  position: absolute;
+  left: -13px;
+  top: -13px;
+  width: 32px;
+  height: 32px;
+  border: 3px solid var(--ov-blue);
+  border-radius: 50%;
+  animation: ov-press 0.45s ease-out;
+}
+
+.ov .is-pulse {
+  animation: ov-pulse 1.2s ease-in-out infinite;
+}
+
+@keyframes ov-press {
+  from {
+    transform: scale(0.3);
+    opacity: 1;
+  }
+  to {
+    transform: scale(1.5);
+    opacity: 0;
+  }
+}
+
+@keyframes ov-pulse {
+  0%,
+  100% {
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--ov-blue) 40%, transparent);
+  }
+  50% {
+    box-shadow: 0 0 0 9px color-mix(in srgb, var(--ov-blue) 20%, transparent);
+  }
+}
+
+.ov-bars {
+  display: flex;
+  gap: 4px;
+}
+
+.ov-bars button {
+  flex: 1;
+  height: 20px;
+  padding: 8px 0;
+  border: 0;
+  background: var(--line) content-box;
+}
+
+.ov-bars button.on {
+  background-color: var(--ov-blue);
+}
+
+.ov-guide-text {
+  display: grid;
+  align-content: start;
+  gap: 8px;
+  min-height: 168px;
+  font-size: 16px;
+}
+
+.ov-guide-text h2 {
+  font-size: 20px;
+}
+
+.ov-guide-picks {
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--ov-blue-text);
+}
+
+.ov-guide-miss {
+  font-size: 14px;
+  color: var(--ov-half);
+}
+
+.ov-tag {
+  justify-self: start;
+  padding: 1px 8px;
+  border-radius: 4px;
+  background: var(--line);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.ov-tag.is-try {
+  background: #2e63c8;
+  color: #fff;
+}
+
+.ov-tag.is-ok {
+  background: #1f6b3f;
+  color: #fff;
+}
+
+.ov-count {
+  margin-left: auto;
+  font-size: 12.5px;
+  color: var(--ink-2);
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---------- 自由に触る ---------- */
+.ov-list {
+  display: grid;
+  gap: 4px;
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+.ov-list h3 {
+  font-size: 13px;
+}
+
+/* ---------- 演習・確認テスト ---------- */
+.ov-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.ov-chips button {
+  width: 27px;
+  height: 27px;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 50%;
+  background: var(--surface);
+  color: var(--ink-2);
+  font-size: 12px;
+  line-height: 1;
+}
+
+.ov-chips button.ov-chip-intro {
+  width: auto;
+  padding: 0 10px;
+  border-radius: 14px;
+}
+
+.ov-chips button.is-done {
+  border-color: var(--ov-ok);
+  background: var(--ov-ok-bg);
+  color: var(--ov-ok);
+}
+
+.ov-chips button[aria-current] {
+  border-color: var(--ink);
+  background: var(--ink);
+  color: var(--surface);
+}
+
+.ov-q,
+.ov-verdict p,
+.ov-answer-picks {
+  white-space: pre-line;
+}
+
+.ov h2 + .ov-q {
+  margin-top: 6px;
+}
+
+.ov-helps {
+  display: grid;
+  gap: 4px;
+  font-size: 13px;
+  line-height: 1.65;
+}
+
+.ov-helps:empty {
+  display: none;
+}
+
+.ov-hint {
+  color: var(--ov-half);
+}
+
+.ov-answer {
+  display: grid;
+  gap: 8px;
+  padding: 12px;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--ov-pick) 45%, var(--surface));
+}
+
+.ov-answer-guide {
+  font-size: 12.5px;
+  font-weight: 700;
+  line-height: 1.6;
+  color: var(--ov-blue-text);
+}
+
+.ov-answer-picks {
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1.6;
+}
+
+.ov-slots {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ov-slots li {
+  display: grid;
+  gap: 2px;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface);
+}
+
+.ov-slots li.is-now {
+  border: 2px solid var(--accent);
+  box-shadow: 0 0 0 3px rgb(242 183 5 / 25%);
+}
+
+.ov-slots li.is-extra {
+  border-style: dashed;
+}
+
+.ov-slot-q {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 8px;
+  font-size: 12.5px;
+  color: var(--ink-2);
+}
+
+.ov-slot-q strong {
+  color: var(--ink);
+  font-size: 13.5px;
+}
+
+.ov-slot-a {
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.ov-reason-q {
+  font-size: 13px;
+}
+
+.ov-reason {
+  padding: 9px 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface);
+  font-size: 13px;
+  line-height: 1.5;
+  text-align: left;
+}
+
+.ov-reason[aria-pressed='true'] {
+  border-color: var(--ov-blue);
+  background: var(--ov-pick);
+}
+
+.ov-verdict {
+  display: grid;
+  justify-items: start;
+  gap: 6px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+
+.ov-verdict h3 {
+  font-size: 16px;
+}
+
+.ov .is-ok:not(.ov-tag) {
+  color: var(--ov-ok);
+}
+
+.ov .is-ng {
+  color: var(--ov-ng);
+}
+
+.ov .is-half {
+  color: var(--ov-half);
+}
+
+.ov-clues {
+  display: grid;
+  gap: 8px;
+  padding: 0 4px;
+  font-size: 13px;
+  line-height: 1.7;
+}
+
+.ov-info {
+  margin: 0;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface);
+  box-shadow: 0 1px 2px rgb(0 0 0 / 6%);
+}
+
+.ov-info.is-spot {
+  border: 2px solid var(--accent);
+  background: #fffbea;
+  box-shadow: 0 0 0 3px rgb(242 183 5 / 40%);
+  animation: ov-spot 1s ease-in-out 5;
+}
+
+@keyframes ov-spot {
+  0%,
+  100% {
+    box-shadow: 0 0 0 2px rgb(242 183 5 / 30%);
+  }
+  50% {
+    box-shadow: 0 0 0 7px rgb(242 183 5 / 70%), 0 0 24px rgb(242 183 5 / 70%);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ov-info.is-spot {
+    animation: none;
+  }
+}
+
+.ov-clue {
+  padding: 9px 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface);
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+.ov-clue span {
+  display: block;
+  font-size: 12px;
+  color: var(--ink-2);
+}
+
+/* ---------- 問題の前の図 ---------- */
+.ov-lesson {
+  position: relative;
+  justify-self: center;
+  width: 290px;
+  height: 196px;
+}
+
+.ov-lesson > span {
+  position: absolute;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  width: 92px;
+  height: 34px;
+  margin: -17px 0 0 -46px;
+  border: 1.5px solid var(--ov-box-line);
+  border-radius: 8px;
+  background: var(--ov-box);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.ov-lesson-line {
+  position: absolute;
+  height: 3px;
+  margin-top: -1.5px;
+  background: var(--ov-box-line);
+  transform-origin: 0 50%;
+  transition:
+    left 1.4s ease-in-out,
+    top 1.4s ease-in-out,
+    width 1.4s ease-in-out,
+    transform 1.4s ease-in-out;
+}
+
+.ov-lesson-line.is-new {
+  background: var(--ov-blue);
+}
+
+.ov-lesson-line i {
+  position: absolute;
+  top: -4.5px;
+  width: 12px;
+  height: 12px;
+  margin-left: -6px;
+  border-radius: 50%;
+  background: #d9a514;
+  animation: ov-coin 2.4s linear infinite;
+}
+
+@keyframes ov-coin {
+  from {
+    left: 0;
+  }
+  to {
+    left: 100%;
+  }
+}
+
+.ov-lesson-text {
+  display: grid;
+  align-content: start;
+  gap: 6px;
+  min-height: 176px;
+}
+
+/* ---------- 結果 ---------- */
+.ov-result {
+  display: block;
+}
+
+.ov-result > * {
+  max-width: 880px;
+  margin: 0 auto 20px;
+}
+
+.ov-result > header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 20px;
+}
+
+.ov-result > header h2 {
+  font-size: 26px;
+}
+
+.ov-result > header strong {
+  font-size: 22px;
+}
+
+.ov-result h3 {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-size: 17px;
+}
+
+.ov-result h3 span {
+  font-size: 24px;
+  line-height: 1;
+}
+
+.ov-result .ov-card {
+  justify-items: start;
+  gap: 8px;
+}
+
+/* ---------- ホームのカード ---------- */
+.road-main {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+  margin-top: 6px;
+}
+
+.road-main button {
+  display: grid;
+  align-content: start;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface-2);
+  text-align: left;
+}
+
+.road-main button.is-lead {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+
+.road-main button:disabled {
+  color: var(--ink-2);
+}
+
+.road-main strong {
+  font-size: 15px;
+}
+
+.road-main span {
+  font-size: 11.5px;
+  line-height: 1.5;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ov-bubble,
+  .ov-cursor,
+  .ov-lesson-line,
+  .ov-node.is-glide {
+    transition: none;
+  }
+
+  .ov-cursor i,
+  .ov-lesson-line i,
+  .ov .is-pulse {
+    animation: none;
+  }
+
+  .ov .is-pulse {
+    outline: 3px solid var(--ov-blue);
+  }
+
+  .ov-lesson-line i {
+    left: 50%;
+  }
+}
+
+/* 確認テストの合格回数と、クリアの知らせ */
+.ov-passes {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.ov-passes i {
+  width: 14px;
+  height: 14px;
+  border: 2px solid var(--line);
+  border-radius: 50%;
+}
+
+.ov-passes i.is-on {
+  border-color: #2e7d4f;
+  background: #2e7d4f;
+}
+
+.ov-clear {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  padding: 18px 22px;
+  border: 2px solid #c99700;
+  border-radius: 14px;
+  background: #fff6d6;
+  color: #1d1d1b;
+  animation: ov-clear-in 0.5s ease-out;
+}
+
+.ov-clear h2 {
+  margin: 0 0 4px;
+  font-size: 22px;
+}
+
+.ov-clear p {
+  margin: 0;
+}
+
+/* 動きが止まっていても見えるように、透明からは始めない */
+@keyframes ov-clear-in {
+  from {
+    transform: scale(0.94);
+  }
+  60% {
+    transform: scale(1.02);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ov-clear {
+    animation: none;
+  }
+}

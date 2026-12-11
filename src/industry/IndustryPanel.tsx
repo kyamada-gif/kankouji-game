@@ -16,6 +16,8 @@ interface Props {
   method: Method;
   onChange: (s: PanelState) => void;
   onUsage: () => void;
+  /** 章のガイド中は、まだ習っていない操作の説明を出さない */
+  simple?: boolean;
 }
 
 function Picture({ id }: { id: LayerId }) {
@@ -30,7 +32,7 @@ function Picture({ id }: { id: LayerId }) {
 
 const USAGE = [
   {
-    title: '図の層や会社の箱を押す',
+    title: '図の層や会社を押す',
     text: '発注者から職人まで、6つの層が上から並んでいます。押すと、ここにその立場の説明と代表企業が出ます。',
   },
   { title: 'あなたの派遣先を切り替える', text: '上のボタンで「ゼネコン／サブコン」を切り替えると、青い印（あなた）の位置が変わります。' },
@@ -47,7 +49,7 @@ function Check() {
   return <span className="tag-check">要確認</span>;
 }
 
-export function IndustryPanel({ state, method, onChange, onUsage }: Props) {
+export function IndustryPanel({ state, method, onChange, onUsage, simple = false }: Props) {
   if (state.type === 'layer') {
     const l = LAYERS[state.id];
     return (
@@ -266,6 +268,17 @@ export function IndustryPanel({ state, method, onChange, onUsage }: Props) {
   }
 
   const m = METHODS.find((x) => x.id === method)!;
+  if (simple)
+    return (
+      <aside className="panel">
+        <p className="eyebrow">業界のしくみ</p>
+        <h2>この図の見方</h2>
+        <p className="summary">
+          建物は、たくさんの会社が「上から下へ」仕事を渡していくことでできています。その中で、あなた（青い印）がどこにいるかを見ていきましょう。
+        </p>
+        <p className="howto">図の段や会社を押すと、ここに説明が出ます。</p>
+      </aside>
+    );
   return (
     <aside className="panel">
       <p className="eyebrow">業界のしくみ</p>

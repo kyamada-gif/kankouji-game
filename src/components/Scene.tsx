@@ -36,6 +36,8 @@ interface Props {
   /** ガイドが指定する拡大位置（focusKey が変わったときに適用） */
   focus?: { cx: number; cy: number; w: number } | null;
   focusKey?: string;
+  /** A の問題モード：名札を出す人（それ以外は隠す）。外れたところを押すと×を出す */
+  quizTags?: Set<string> | null;
   onHit: (id: string) => void;
   onPickActor: (id: string) => void;
   onPickTruck: (id: string) => void;
@@ -69,9 +71,32 @@ function TruckRoute({ t, unit }: { t: TruckDef; unit: number }) {
   return (
     <g pointerEvents="none">
       <path d={d} stroke="#000" strokeOpacity={0.6} strokeWidth={9} fill="none" strokeLinejoin="round" vectorEffect="non-scaling-stroke" />
-      <path d={d} stroke={color} strokeWidth={5} fill="none" strokeLinejoin="round" className="route-line" vectorEffect="non-scaling-stroke" />
-      <path d={`M${-a} ${-a * 0.6} L0 0 L${-a} ${a * 0.6} Z`} fill={color} stroke="#000" strokeWidth={1} vectorEffect="non-scaling-stroke" transform={`translate(${ex} ${ey}) rotate(${ang})`} />
-      <circle cx={t.route[0][0]} cy={t.route[0][1]} r={6 * unit} fill={color} stroke="#000" strokeWidth={1} vectorEffect="non-scaling-stroke" />
+      <path
+        d={d}
+        stroke={color}
+        strokeWidth={5}
+        fill="none"
+        strokeLinejoin="round"
+        className="route-line"
+        vectorEffect="non-scaling-stroke"
+      />
+      <path
+        d={`M${-a} ${-a * 0.6} L0 0 L${-a} ${a * 0.6} Z`}
+        fill={color}
+        stroke="#000"
+        strokeWidth={1}
+        vectorEffect="non-scaling-stroke"
+        transform={`translate(${ex} ${ey}) rotate(${ang})`}
+      />
+      <circle
+        cx={t.route[0][0]}
+        cy={t.route[0][1]}
+        r={6 * unit}
+        fill={color}
+        stroke="#000"
+        strokeWidth={1}
+        vectorEffect="non-scaling-stroke"
+      />
     </g>
   );
 }
@@ -87,7 +112,7 @@ function layoutTags(actors: Actor[], selectedId: string | null, unit: number) {
     .sort((p, q) => prio(p) - prio(q) || actorBox(p).cx - actorBox(q).cx)
     .map((a) => {
       const b = actorBox(a);
-      const text = a.role === 'me' ? 'あなた' : ROLES[a.role].short;
+      const text = a.role === 'me' ? '施工管理（あなた）' : ROLES[a.role].short;
       const tw = (text.length * 12 + 12) * unit;
       const x0 = b.cx - tw / 2;
       let row = 0;
@@ -181,7 +206,14 @@ export function Scene(props: Props) {
     const p = toSvg(e.clientX, e.clientY);
     const hit = editing ? nearestHazard(p.x, p.y, 6) : null;
     if (hit) props.onSelect(hit.id);
-    drag.current = { sx: e.clientX, sy: e.clientY, view, k: svgRef.current?.getScreenCTM()?.a ?? 1, moved: false, hazardId: hit?.id ?? null };
+    drag.current = {
+      sx: e.clientX,
+      sy: e.clientY,
+      view,
+      k: svgRef.current?.getScreenCTM()?.a ?? 1,
+      moved: false,
+      hazardId: hit?.id ?? null,
+    };
   };
 
   const onPointerMove = (e: RPointerEvent<SVGSVGElement>) => {
@@ -215,6 +247,7 @@ export function Scene(props: Props) {
     if (mode === 'A') {
       const a = hitActor(actors, p.x, p.y);
       if (a) props.onPickActor(a.id);
+      else if (props.quizTags) miss(p.x, p.y);
       return;
     }
     if (mode === 'C') {
@@ -227,12 +260,24 @@ export function Scene(props: Props) {
       props.onHit(hit.id);
       return;
     }
-    const id = Date.now();
-    setMisses((m) => [...m, { id, x: p.x, y: p.y }]);
-    window.setTimeout(() => setMisses((m) => m.filter((x) => x.id !== id)), 650);
+    miss(p.x, p.y);
   };
 
-  const tagged = mode === 'A' ? actors : mode === 'B' ? actors.filter((a) => a.id === hoverId) : [];
+  const miss = (x: number, y: number) => {
+    const id = Date.now();
+    setMisses((m) => [...m, { id, x, y }]);
+    window.setTimeout(() => setMisses((m) => m.filter((v) => v.id !== id)), 650);
+  };
+
+  const quizTags = props.quizTags;
+  const tagged =
+    mode === 'A'
+      ? quizTags
+        ? actors.filter((a) => a.role === 'me' || quizTags.has(a.id))
+        : actors
+      : mode === 'B'
+        ? actors.filter((a) => a.id === hoverId)
+        : [];
   const selTruck = mode === 'C' ? trucks.find((t) => t.id === selectedId) : undefined;
   const lensW = (LENS_R * 2) / (k * LENS_ZOOM);
 
@@ -314,10 +359,36 @@ export function Scene(props: Props) {
             return (
               <g key={t.id} pointerEvents="none">
                 {(sel || hover) && (
-                  <rect x={t.x - 4} y={GROUND - 100} width={len + 8} height={104} rx={6} fill="none" stroke="#f2b705" strokeWidth={3} vectorEffect="non-scaling-stroke" />
+                  <rect
+                    x={t.x - 4}
+                    y={GROUND - 100}
+                    width={len + 8}
+                    height={104}
+                    rx={6}
+                    fill="none"
+                    stroke="#f2b705"
+                    strokeWidth={3}
+                    vectorEffect="non-scaling-stroke"
+                  />
                 )}
-                <rect x={cx - tw / 2} y={GROUND - 104 - 22 * unit} width={tw} height={18 * unit} rx={4 * unit} fill={sel ? '#f2b705' : fill} fillOpacity={0.92} />
-                <text x={cx} y={GROUND - 104 - 9 * unit} fontSize={fs} fill={sel ? '#111' : '#fff'} textAnchor="middle" fontWeight={700} fontFamily="'Hiragino Sans','Noto Sans JP',sans-serif">
+                <rect
+                  x={cx - tw / 2}
+                  y={GROUND - 104 - 22 * unit}
+                  width={tw}
+                  height={18 * unit}
+                  rx={4 * unit}
+                  fill={sel ? '#f2b705' : fill}
+                  fillOpacity={0.92}
+                />
+                <text
+                  x={cx}
+                  y={GROUND - 104 - 9 * unit}
+                  fontSize={fs}
+                  fill={sel ? '#111' : '#fff'}
+                  textAnchor="middle"
+                  fontWeight={700}
+                  fontFamily="'Hiragino Sans','Noto Sans JP',sans-serif"
+                >
                   {text}
                 </text>
               </g>
@@ -333,10 +404,33 @@ export function Scene(props: Props) {
             const th = TAG_H * unit;
             return (
               <g key={a.id} pointerEvents="none">
-                {row > 0 && <line x1={b.cx} y1={y0 + th} x2={b.cx} y2={b.top - 3 * unit} stroke={fill} strokeWidth={1.5} vectorEffect="non-scaling-stroke" />}
+                {row > 0 && (
+                  <line
+                    x1={b.cx}
+                    y1={y0 + th}
+                    x2={b.cx}
+                    y2={b.top - 3 * unit}
+                    stroke={fill}
+                    strokeWidth={1.5}
+                    vectorEffect="non-scaling-stroke"
+                  />
+                )}
                 <rect x={x0} y={y0} width={tw} height={th} rx={4 * unit} fill={fill} fillOpacity={0.92} />
-                {row === 0 && <path d={`M${b.cx - 4 * unit} ${y0 + th - 0.5 * unit} L${b.cx} ${b.top - 3 * unit} L${b.cx + 4 * unit} ${y0 + th - 0.5 * unit}`} fill={fill} />}
-                <text x={x0 + tw / 2} y={y0 + 13 * unit} fontSize={12 * unit} fill={sel && !me ? '#111' : '#fff'} textAnchor="middle" fontWeight={700} fontFamily="'Hiragino Sans','Noto Sans JP',sans-serif">
+                {row === 0 && (
+                  <path
+                    d={`M${b.cx - 4 * unit} ${y0 + th - 0.5 * unit} L${b.cx} ${b.top - 3 * unit} L${b.cx + 4 * unit} ${y0 + th - 0.5 * unit}`}
+                    fill={fill}
+                  />
+                )}
+                <text
+                  x={x0 + tw / 2}
+                  y={y0 + 13 * unit}
+                  fontSize={12 * unit}
+                  fill={sel && !me ? '#111' : '#fff'}
+                  textAnchor="middle"
+                  fontWeight={700}
+                  fontFamily="'Hiragino Sans','Noto Sans JP',sans-serif"
+                >
                   {text}
                 </text>
               </g>
@@ -350,8 +444,26 @@ export function Scene(props: Props) {
               const sel = hz.id === selectedId;
               return (
                 <g key={hz.id}>
-                  <circle cx={hz.x} cy={hz.y} r={hz.r} fill={sel ? 'rgba(46,99,200,.25)' : 'rgba(242,183,5,.18)'} stroke={sel ? '#2e63c8' : '#f2b705'} strokeWidth={2} vectorEffect="non-scaling-stroke" strokeDasharray="6 4" />
-                  <text x={hz.x} y={hz.y - hz.r - 6 * unit} fontSize={13 * unit} textAnchor="middle" fill="#111" stroke="#fff" strokeWidth={3 * unit} paintOrder="stroke">
+                  <circle
+                    cx={hz.x}
+                    cy={hz.y}
+                    r={hz.r}
+                    fill={sel ? 'rgba(46,99,200,.25)' : 'rgba(242,183,5,.18)'}
+                    stroke={sel ? '#2e63c8' : '#f2b705'}
+                    strokeWidth={2}
+                    vectorEffect="non-scaling-stroke"
+                    strokeDasharray="6 4"
+                  />
+                  <text
+                    x={hz.x}
+                    y={hz.y - hz.r - 6 * unit}
+                    fontSize={13 * unit}
+                    textAnchor="middle"
+                    fill="#111"
+                    stroke="#fff"
+                    strokeWidth={3 * unit}
+                    paintOrder="stroke"
+                  >
                     {hz.id}
                   </text>
                 </g>
@@ -360,17 +472,62 @@ export function Scene(props: Props) {
             if (found.has(hz.id)) {
               return (
                 <g key={hz.id} className="found-mark" pointerEvents="none">
-                  <circle cx={hz.x} cy={hz.y} r={hz.r} fill="none" stroke="#111" strokeOpacity={0.45} strokeWidth={7} vectorEffect="non-scaling-stroke" />
-                  <circle cx={hz.x} cy={hz.y} r={hz.r} fill="none" stroke={hz.id === selectedId ? '#ffffff' : '#f2b705'} strokeWidth={3.5} vectorEffect="non-scaling-stroke" />
-                  <circle cx={hz.x + hz.r * 0.72} cy={hz.y - hz.r * 0.72} r={11 * unit} fill="#f2b705" stroke="#111" strokeWidth={1.5} vectorEffect="non-scaling-stroke" />
-                  <text x={hz.x + hz.r * 0.72} y={hz.y - hz.r * 0.72 + 5 * unit} fontSize={14 * unit} fontWeight={700} textAnchor="middle" fill="#111">
+                  <circle
+                    cx={hz.x}
+                    cy={hz.y}
+                    r={hz.r}
+                    fill="none"
+                    stroke="#111"
+                    strokeOpacity={0.45}
+                    strokeWidth={7}
+                    vectorEffect="non-scaling-stroke"
+                  />
+                  <circle
+                    cx={hz.x}
+                    cy={hz.y}
+                    r={hz.r}
+                    fill="none"
+                    stroke={hz.id === selectedId ? '#ffffff' : '#f2b705'}
+                    strokeWidth={3.5}
+                    vectorEffect="non-scaling-stroke"
+                  />
+                  <circle
+                    cx={hz.x + hz.r * 0.72}
+                    cy={hz.y - hz.r * 0.72}
+                    r={11 * unit}
+                    fill="#f2b705"
+                    stroke="#111"
+                    strokeWidth={1.5}
+                    vectorEffect="non-scaling-stroke"
+                  />
+                  <text
+                    x={hz.x + hz.r * 0.72}
+                    y={hz.y - hz.r * 0.72 + 5 * unit}
+                    fontSize={14 * unit}
+                    fontWeight={700}
+                    textAnchor="middle"
+                    fill="#111"
+                  >
                     {i + 1}
                   </text>
                 </g>
               );
             }
             if (reveal) {
-              return <circle key={hz.id} cx={hz.x} cy={hz.y} r={hz.r} fill="rgba(200,50,43,.12)" stroke="#c8322b" strokeWidth={2} strokeDasharray="5 4" vectorEffect="non-scaling-stroke" pointerEvents="none" />;
+              return (
+                <circle
+                  key={hz.id}
+                  cx={hz.x}
+                  cy={hz.y}
+                  r={hz.r}
+                  fill="rgba(200,50,43,.12)"
+                  stroke="#c8322b"
+                  strokeWidth={2}
+                  strokeDasharray="5 4"
+                  vectorEffect="non-scaling-stroke"
+                  pointerEvents="none"
+                />
+              );
             }
             return null;
           })}
@@ -389,7 +546,11 @@ export function Scene(props: Props) {
       </svg>
 
       {lensOn && lens && !editing && (
-        <div className="lens" style={{ left: lens.sx - LENS_R, top: lens.sy - LENS_R, width: LENS_R * 2, height: LENS_R * 2 }} aria-hidden="true">
+        <div
+          className="lens"
+          style={{ left: lens.sx - LENS_R, top: lens.sy - LENS_R, width: LENS_R * 2, height: LENS_R * 2 }}
+          aria-hidden="true"
+        >
           <svg viewBox={`${lens.x - lensW / 2} ${lens.y - lensW / 2} ${lensW} ${lensW}`}>
             <use href="#scene-root" />
           </svg>
@@ -411,7 +572,13 @@ export function Scene(props: Props) {
         </button>
       </div>
       <p className="scene-hint">
-        {mode === 'A' ? '人を押すと、その人の仕事が分かります。' : mode === 'B' ? '危ないと思う人や物を押してください。' : 'トラックを押すと、荷物の中身と行き先が分かります。'}
+        {mode === 'A' && quizTags
+          ? '問題の人を探して押してください。'
+          : mode === 'A'
+            ? '人を押すと、その人の仕事が分かります。'
+            : mode === 'B'
+              ? '危ないと思う人や物を押してください。'
+              : 'トラックを押すと、荷物の中身と行き先が分かります。'}
         ルーペで細部まで見えます。ドラッグで移動、ホイールで拡大。
       </p>
     </div>
