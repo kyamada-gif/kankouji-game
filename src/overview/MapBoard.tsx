@@ -128,7 +128,7 @@ export function MapBoard({ s, guide, lines, onNode, onLine }: Props) {
           const nos = picks.flatMap((x, i) => (x === id ? [i + 1] : []));
           const picked = nos.length > 0 || start === id;
           const faded = moving ? !moving.shown : !!guide?.focus && !guide.focus.includes(id);
-          const cls = ['ov-node', id === 'you' && 'is-you', picked && 'is-picked', info === id && 'is-info', need === id && 'is-pulse', moving && 'is-glide'];
+          const cls = ['ov-node', (id === 'you' || id.endsWith('_you')) && 'is-you', picked && 'is-picked', info === id && 'is-info', need === id && 'is-pulse', moving && 'is-glide'];
           return (
             <button
               key={id}
