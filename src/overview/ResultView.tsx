@@ -1,5 +1,5 @@
 import { Helmet } from '../learn/Helmet';
-import { CLEAR_PASSES, MISSIONS, PASS } from './content';
+import { CLEAR_PASSES, PASS } from './content';
 import type { OvState } from './engine';
 import { answerText, grade, rightText, scoreOf } from './engine';
 
@@ -30,8 +30,10 @@ export function ResultView({ s, onMission, onRetry, onHome, next }: Props) {
         <section className="ov-clear" role="status">
           <Helmet size={72} />
           <div>
-            <h2>1章クリア</h2>
-            <p>確認テストに{CLEAR_PASSES}回合格しました。ホームの「全体像」にヘルメットがつきます。</p>
+            <h2>{s.course.chapter + 1}章クリア</h2>
+            <p>
+              確認テストに{CLEAR_PASSES}回合格しました。ホームの「{s.course.title}」にヘルメットがつきます。
+            </p>
           </div>
         </section>
       )}
@@ -72,7 +74,7 @@ export function ResultView({ s, onMission, onRetry, onHome, next }: Props) {
             <p>{t.why}</p>
             {g < 2 && (
               <button type="button" className="ov-btn" onClick={() => onMission(t.back)}>
-                演習 {MISSIONS[t.back].no} で見直す
+                演習 {s.course.missions[t.back].no} で見直す
               </button>
             )}
           </section>

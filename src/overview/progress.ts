@@ -1,7 +1,7 @@
 import type { NodeId } from './map';
 import { NODES } from './map';
 
-/** 「1. 全体像」の進み具合。この端末のブラウザに保存する */
+/** 章の演習と確認テストの進み具合。この端末のブラウザに、章ごとに保存する */
 export interface Progress {
   /** 解けた問題の番号 */
   cleared: number[];
@@ -18,8 +18,6 @@ export interface Progress {
   /** 演習の「使い方」を見たか */
   howto: boolean;
 }
-
-const KEY = 'kankouji:overview';
 
 export function parseProgress(json: string | null): Progress {
   const p: Progress = { cleared: [], found: {}, best: null, passes: 0, seen: false, learned: false, howto: false };
@@ -41,17 +39,17 @@ export function parseProgress(json: string | null): Progress {
   return p;
 }
 
-export function loadProgress(): Progress {
+export function loadProgress(key: string): Progress {
   try {
-    return parseProgress(localStorage.getItem(KEY));
+    return parseProgress(localStorage.getItem(key));
   } catch {
     return parseProgress(null);
   }
 }
 
-export function saveProgress(p: Progress) {
+export function saveProgress(key: string, p: Progress) {
   try {
-    localStorage.setItem(KEY, JSON.stringify(p));
+    localStorage.setItem(key, JSON.stringify(p));
   } catch {
     /* 保存できなくても動作は続ける */
   }

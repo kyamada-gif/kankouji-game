@@ -1,5 +1,8 @@
 import { CHAPTERS, tourLabel, tourOf } from './chapters';
 
+/** ガイドの後に演習がある章 */
+const PRACTICE_CHAPTERS = [1];
+
 interface Props {
   chapter: number;
   step: number;
@@ -43,9 +46,11 @@ export function SideCoach({ chapter, step, onStep, onFinish }: Props) {
               ? '次へ'
               : chapter < 0
                 ? '使い方ガイドを終える'
-                : chapter < CHAPTERS.length - 1
-                  ? `次の章へ：${CHAPTERS[chapter + 1].title}`
-                  : 'ホームに戻る'}
+                : PRACTICE_CHAPTERS.includes(chapter)
+                  ? '演習へ進む'
+                  : chapter < CHAPTERS.length - 1
+                    ? `次の章へ：${CHAPTERS[chapter + 1].title}`
+                    : 'ホームに戻る'}
           </button>
           <span className="ov-count">
             {step + 1} / {tour.steps.length}

@@ -1,4 +1,5 @@
 import type { Edge, Flow, Method, NodeId } from './map';
+import { BANDS, RING } from './map';
 
 /** 演習の問題と確認テスト。※文言は専門家の確認前の仮の内容 */
 
@@ -198,7 +199,7 @@ export const MISSIONS: Mission[] = [
 ];
 
 /** 問題文に出る言葉。意味だけを書き、答えは書かない */
-export const WORDS: Record<number, [word: string, meaning: string][]> = {
+export const WORDS: Words = {
   1: [['工事代金', '工事をしてもらう代わりに払うお金。']],
   2: [['設備工事', '水、空気、電気などを、建物の中で使えるようにする工事。']],
   6: [['派遣先', '派遣された人が、実際に働く会社。'], ['一括発注', '工事全体を、1つの会社にまとめて頼むこと。']],
@@ -307,3 +308,40 @@ export const TEST: TestItem[] = [
 export const PASS = 80;
 /** この回数だけ合格すると、確認テストをクリア */
 export const CLEAR_PASSES = 3;
+
+export type Words = Record<number, [word: string, meaning: string][]>;
+
+/** 章ごとの演習と確認テスト。同じマップと同じ画面で動かす */
+export interface Course {
+  /** 章の id（chapters.ts と同じ） */
+  id: string;
+  /** 章の番号（0から） */
+  chapter: number;
+  title: string;
+  missions: Mission[];
+  test: TestItem[];
+  words: Words;
+  /** 問題の前に図を見せる問題の番号。なければ null */
+  lessonMission: number | null;
+  /** 問題1の前に「使い方」を出すか */
+  howto: boolean;
+  /** 演習のマップの段の名前 */
+  bands: typeof BANDS;
+  /** 確認テストのマップに出す会社（輪に並べる） */
+  ring: NodeId[];
+  storageKey: string;
+}
+
+export const OVERVIEW: Course = {
+  id: 'overview',
+  chapter: 0,
+  title: '全体像',
+  missions: MISSIONS,
+  test: TEST,
+  words: WORDS,
+  lessonMission: LESSON_MISSION,
+  howto: true,
+  bands: BANDS,
+  ring: RING,
+  storageKey: 'kankouji:overview',
+};

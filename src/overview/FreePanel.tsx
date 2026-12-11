@@ -1,4 +1,3 @@
-import { MISSIONS } from './content';
 import type { OvState } from './engine';
 import { isCleared } from './engine';
 import type { Line } from './lines';
@@ -14,7 +13,7 @@ interface Props {
 export function FreePanel({ s, lines, onPractice, onGuide }: Props) {
   const id = s.info;
   const links = id ? lines.filter((l) => l.e[0] === id || l.e[1] === id) : [];
-  const heard = id ? MISSIONS.filter((m) => m.clues[id] && isCleared(s.progress, m.no)) : [];
+  const heard = id ? s.course.missions.filter((m) => m.clues[id] && isCleared(s.progress, m.no)) : [];
   return (
     <>
       <div className="ov-card" aria-live="polite">

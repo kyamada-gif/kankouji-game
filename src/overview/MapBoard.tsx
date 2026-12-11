@@ -1,12 +1,11 @@
 import type { CSSProperties } from 'react';
-import { MISSIONS } from './content';
 import type { OvState } from './engine';
 import type { GuideView } from './guide';
 import { GUIDE } from './guide';
 import type { Line } from './lines';
 import { isScene } from './lines';
 import type { NodeId } from './map';
-import { BANDS, BOX_W, MAP_W, NODES, NODE_IDS, RING, RING_POS, name } from './map';
+import { BOX_W, MAP_W, NODES, NODE_IDS, name, ringPos } from './map';
 
 interface Props {
   s: OvState;
@@ -36,8 +35,9 @@ function edgeOfBox(id: NodeId, a: Point, b: Point): Point {
 export function MapBoard({ s, guide, lines, onNode, onLine }: Props) {
   const test = s.mode === 'test';
   const scene = isScene(s);
-  const at = (id: NodeId): Point => (test && RING_POS[id]) || NODES[id];
-  const flow = scene ? (MISSIONS[s.mi].kind === 'line' ? 'order' : 'money') : guide ? guide.flow : s.flow;
+  const ring = ringPos(s.course.ring);
+  const at = (id: NodeId): Point => (test && ring[id]) || NODES[id];
+  const flow = scene ? (s.course.missions[s.mi].kind === 'line' ? 'order' : 'money') : guide ? guide.flow : s.flow;
   const youToGc = lines.some((l) => l.k === 'you-gc' && l.look !== 'dim');
 
   const drawn = lines.map((l) => {
@@ -76,7 +76,7 @@ export function MapBoard({ s, guide, lines, onNode, onLine }: Props) {
   const picks = guide ? guide.picks : s.picks;
   const start = guide ? guide.start : s.start;
   const info = guide ? guide.info : test || (s.mode === 'practice' && s.answering) ? null : s.info;
-  const m = test ? s.tests[s.qi] : MISSIONS[s.mi];
+  const m = test ? s.tests[s.qi] : s.course.missions[s.mi];
   const check = !guide && (m.kind === 'set' || m.kind === 'point');
   const told = s.mode === 'practice' && m.kind === 'set' && 'told' in m ? m.told : undefined;
   const need = s.mode === 'guide' && !s.stepOk && !GUIDE[s.step].quiet ? GUIDE[s.step].need : undefined;
@@ -86,7 +86,7 @@ export function MapBoard({ s, guide, lines, onNode, onLine }: Props) {
       <div className="ov-map">
         {!test && (
           <>
-            {BANDS.map(([label, y, h]) => (
+            {s.course.bands.map(([label, y, h]) => (
               <div key={label} className="ov-band" style={{ top: u(y), height: u(h) }}>
                 <span>{label}</span>
               </div>
@@ -119,7 +119,7 @@ export function MapBoard({ s, guide, lines, onNode, onLine }: Props) {
           </div>
         ))}
 
-        {(test ? RING : NODE_IDS).map((id) => {
+        {(test ? s.course.ring : NODE_IDS).map((id) => {
           const n = NODES[id];
           const w = n.w ?? BOX_W;
           const moving = id === 'you' ? guide?.you : null;

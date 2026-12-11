@@ -117,9 +117,12 @@ export const SCENE_DAY: Edge[] = [
 export const RING: NodeId[] = ['owner', 'you', 'arch', 'piping', 'designer', 'elec', 'gc', 'crPipe', 'trader', 'mech', 'foreman', 'crDuct', 'dispatch', 'ductco', 'maker'];
 
 export type Positions = Partial<Record<NodeId, { x: number; y: number }>>;
-export const RING_POS: Positions = Object.fromEntries(
-  RING.map((id, i) => {
-    const a = ((i + 5.5) / RING.length) * Math.PI * 2;
-    return [id, { x: 540 + 452 * Math.cos(a), y: 345 + 295 * Math.sin(a) }];
-  }),
-);
+/** 会社を輪に並べた位置（確認テスト用） */
+export function ringPos(ids: NodeId[]): Positions {
+  return Object.fromEntries(
+    ids.map((id, i) => {
+      const a = ((i + 5.5) / ids.length) * Math.PI * 2;
+      return [id, { x: 540 + 452 * Math.cos(a), y: 345 + 295 * Math.sin(a) }];
+    }),
+  );
+}

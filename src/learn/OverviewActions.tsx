@@ -1,12 +1,21 @@
-import { CLEAR_PASSES, MISSIONS } from '../overview/content';
+import type { Course } from '../overview/content';
+import { CLEAR_PASSES } from '../overview/content';
 import { allCleared, isPassed } from '../overview/engine';
-import { GUIDE } from '../overview/guide';
 import type { Progress } from '../overview/progress';
 
+/** 演習と確認テストがある章の、進み具合と入口 */
 export interface OverviewEntry {
+  course: Course;
   progress: Progress;
+  /** ガイドを見終わったか */
+  guideDone: boolean;
+  /** ガイドの名前と、大きさ（例：9ステップ） */
+  guideLabel: string;
+  guideNote: string;
+  /** ガイドを始めるときの説明とボタン */
+  guideText: string;
+  guideButton: string;
   onGuide: () => void;
-  onFree: () => void;
   onPractice: () => void;
   onTest: () => void;
 }
@@ -22,31 +31,28 @@ export interface OverviewStep {
   go: () => void;
 }
 
-/** 「1. 全体像」の3段階（ガイド → 演習 → 確認テスト）と、それぞれの状態 */
-export function overviewSteps({ progress: p, onGuide, onPractice, onTest }: OverviewEntry): OverviewStep[] {
+/** 章の3段階（ガイド → 演習 → 確認テスト）と、それぞれの状態 */
+export function overviewSteps(e: OverviewEntry): OverviewStep[] {
+  const { progress: p, course } = e;
+  const total = course.missions.length;
   const n = p.cleared.length;
-  const all = allCleared(p);
+  const all = allCleared(p, course);
   const passed = isPassed(p);
-  const guideDone = p.seen || n > 0;
+  const guideDone = e.guideDone || n > 0;
   return [
-    {
-      label: '使い方ガイド',
-      note: `${GUIDE.length - 1}ステップ`,
-      state: guideDone ? 'done' : 'now',
-      go: onGuide,
-    },
+    { label: e.guideLabel, note: e.guideNote, state: guideDone ? 'done' : 'now', go: e.onGuide },
     {
       label: '演習',
-      note: all ? `${MISSIONS.length}問すべてクリア` : `${n} / ${MISSIONS.length} 問`,
+      note: all ? `${total}問すべてクリア` : `${n} / ${total} 問`,
       state: all ? 'done' : guideDone ? 'now' : 'todo',
-      go: onPractice,
+      go: e.onPractice,
     },
     {
       label: '確認テスト',
       note: `合格 ${p.passes} / ${CLEAR_PASSES} 回`,
       count: p.passes && !passed ? `${p.passes}/${CLEAR_PASSES}` : undefined,
       state: passed ? 'done' : all ? 'now' : 'locked',
-      go: onTest,
+      go: e.onTest,
     },
   ];
 }
@@ -54,13 +60,14 @@ export function overviewSteps({ progress: p, onGuide, onPractice, onTest }: Over
 /** 次にやることの文と、押すボタン */
 export function overviewNext(e: OverviewEntry) {
   const p = e.progress;
+  const total = e.course.missions.length;
   const n = p.cleared.length;
   const now = overviewSteps(e).findIndex((s) => s.state === 'now');
-  if (now === 0) return { what: '使い方ガイド', text: 'マップの見方と操作を、動きを見ながら覚えます。', label: 'ガイドを始める', go: e.onGuide };
+  if (now === 0) return { what: e.guideLabel, text: e.guideText, label: e.guideButton, go: e.onGuide };
   if (now === 1)
     return n
-      ? { what: '演習の続き', text: `${n} / ${MISSIONS.length} 問クリア。残りの問題を解きます。`, label: '演習の続きへ', go: e.onPractice }
-      : { what: '演習', text: '手がかりを集めながら、10問を解きます。', label: '演習を始める', go: e.onPractice };
+      ? { what: '演習の続き', text: `${n} / ${total} 問クリア。残りの問題を解きます。`, label: '演習の続きへ', go: e.onPractice }
+      : { what: '演習', text: `手がかりを集めながら、${total}問を解きます。`, label: '演習を始める', go: e.onPractice };
   return {
     what: '確認テスト',
     text: `ヒントなしで5問。80点で合格、${CLEAR_PASSES}回合格でクリアです。`,

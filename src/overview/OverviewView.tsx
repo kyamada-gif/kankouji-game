@@ -1,5 +1,4 @@
 import { useEffect, useRef, useState } from 'react';
-import { MISSIONS } from './content';
 import type { OvState } from './engine';
 import { goFree, goGuide, goMission, goPractice, goTest, guideHit, isCleared, pickLine, pickNode } from './engine';
 import { FreePanel } from './FreePanel';
@@ -49,7 +48,7 @@ const METHODS: [Method, string][] = [
 
 function MapControls({ s, act }: { s: OvState; act: Act }) {
   if (s.mode === 'test') return <p>線のないマップです。並び順に意味はありません。</p>;
-  if (isScene(s)) return <strong>{MISSIONS[s.mi].kind === 'rewire' ? '今の図：一括発注のお金の流れ' : 'ある1日に出された指示'}</strong>;
+  if (isScene(s)) return <strong>{s.course.missions[s.mi].kind === 'rewire' ? '今の図：一括発注のお金の流れ' : 'ある1日に出された指示'}</strong>;
 
   if (s.mode === 'guide') {
     const g = GUIDE[s.step];
@@ -72,14 +71,25 @@ function MapControls({ s, act }: { s: OvState; act: Act }) {
     );
   }
 
-  const { progress } = s;
-  const open: Record<Flow, boolean> = {
-    none: true,
-    goods: true,
-    money: true,
-    talk: MISSIONS.some((m) => m.show.lines && isCleared(progress, m.no)),
-    order: isCleared(progress, 8),
-  };
+  const { progress, course } = s;
+  const solved = course.missions.filter((m) => isCleared(progress, m.no));
+  // 1章は順に線を開ける。ほかの章は、解いた問題で見た線を開ける
+  const open: Record<Flow, boolean> =
+    course.id === 'overview'
+      ? {
+          none: true,
+          goods: true,
+          money: true,
+          talk: solved.some((m) => m.show.lines),
+          order: isCleared(progress, 8),
+        }
+      : {
+          none: true,
+          goods: solved.some((m) => m.show.flow === 'goods'),
+          money: solved.some((m) => m.show.flow === 'money'),
+          talk: solved.some((m) => m.show.lines),
+          order: solved.some((m) => m.show.flow === 'order'),
+        };
   return (
     <>
       <div className="ov-seg" role="group" aria-label="線">
@@ -91,23 +101,25 @@ function MapControls({ s, act }: { s: OvState; act: Act }) {
           </button>
         ))}
       </div>
-      <div className="ov-seg" role="group" aria-label="発注">
-        <span>発注</span>
-        {METHODS.map(([id, label]) => {
-          const ok = id === 'lump' || isCleared(progress, 2);
-          return (
-            <button key={id} type="button" aria-pressed={s.method === id} disabled={!ok} onClick={() => act((c) => ({ ...c, flow: 'money', method: id }))}>
-              {label}
-              {!ok && <small>未解放</small>}
-            </button>
-          );
-        })}
-      </div>
+      {course.id === 'overview' && (
+        <div className="ov-seg" role="group" aria-label="発注">
+          <span>発注</span>
+          {METHODS.map(([id, label]) => {
+            const ok = id === 'lump' || isCleared(progress, 2);
+            return (
+              <button key={id} type="button" aria-pressed={s.method === id} disabled={!ok} onClick={() => act((c) => ({ ...c, flow: 'money', method: id }))}>
+                {label}
+                {!ok && <small>未解放</small>}
+              </button>
+            );
+          })}
+        </div>
+      )}
     </>
   );
 }
 
-/** 「1. 全体像」：使い方ガイド・自由に触る・演習・確認テスト */
+/** 章のマップ：使い方ガイド・自由に触る（1章のみ）・演習・確認テスト */
 export function OverviewView({ s, act, onHome, next }: Props) {
   const t = useClock(s.mode === 'guide' && !s.stepOk && !GUIDE[s.step].last, s.step);
   const guide = s.mode === 'guide' ? guideView(s.step, t, s.stepOk, s.stepCount) : null;

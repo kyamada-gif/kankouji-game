@@ -1,5 +1,4 @@
 import { AnswerParts, Chips } from './AnswerParts';
-import { LESSON_MISSION, MISSIONS, WORDS } from './content';
 import type { OvState } from './engine';
 import { allCleared, endHowto, goHowto, goMission, goTest, isCleared, judge, nextLesson, seekClues, startAnswer, undo } from './engine';
 import { LessonCard } from './LessonCard';
@@ -9,8 +8,8 @@ import type { Act } from './OverviewView';
 
 /** 問題文の下の、言葉の意味 → ヒント → 手がかり */
 function Helps({ s, act }: { s: OvState; act: Act }) {
-  const m = MISSIONS[s.mi];
-  const words = WORDS[m.no];
+  const m = s.course.missions[s.mi];
+  const words = s.course.words[m.no];
   const won = !!s.result?.ok;
   return (
     <div className="ov-helps">
@@ -27,7 +26,7 @@ function Helps({ s, act }: { s: OvState; act: Act }) {
             {meaning}
           </p>
         ))}
-      {m.no === LESSON_MISSION && (
+      {m.no === s.course.lessonMission && (
         <button type="button" className="ov-link" onClick={() => act((c) => ({ ...c, lesson: 0 }))}>
           一括発注と分離発注の図を見る
         </button>
@@ -78,6 +77,7 @@ function Howto({ s, act }: { s: OvState; act: Act }) {
 }
 
 export function PracticePanel({ s, act }: { s: OvState; act: Act }) {
+  const MISSIONS = s.course.missions;
   const m = MISSIONS[s.mi];
   const res = s.result;
   const won = !!res?.ok;
@@ -92,11 +92,15 @@ export function PracticePanel({ s, act }: { s: OvState; act: Act }) {
           done={(i) => isCleared(s.progress, MISSIONS[i].no)}
           doneLabel="クリア"
           onPick={(i) => act((c) => goMission(c, i))}
-          intro={{
-            current: s.howto,
-            done: s.progress.howto,
-            onPick: () => act(goHowto),
-          }}
+          intro={
+            s.course.howto
+              ? {
+                  current: s.howto,
+                  done: s.progress.howto,
+                  onPick: () => act(goHowto),
+                }
+              : undefined
+          }
         />
         {s.howto ? (
           <Howto s={s} act={act} />
@@ -137,7 +141,7 @@ export function PracticePanel({ s, act }: { s: OvState; act: Act }) {
                     次の問題へ
                   </button>
                 )}
-                {won && allCleared(s.progress) && (
+                {won && allCleared(s.progress, s.course) && (
                   <>
                     <p>
                       <strong>演習は全問クリアです。確認テストを受けられます。</strong>

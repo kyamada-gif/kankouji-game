@@ -8,8 +8,8 @@ import { overviewNext, overviewSteps } from './OverviewActions';
 
 interface Props {
   done: Set<string>;
-  /** 「1. 全体像」の進み具合と入口 */
-  overview: OverviewEntry;
+  /** 演習と確認テストがある章の、進み具合と入口（章の番号ごと） */
+  entries: (OverviewEntry | undefined)[];
   onStart: (chapter: number) => void;
   /** 章の入口。まず「はじめに」を出す */
   onIntro: (chapter: number) => void;
@@ -49,34 +49,33 @@ const SCREENS: { name: ScreenName; desc: string }[] = [
  * ホーム。上に「次にやること」を1つだけ大きく出し、その下に全体の道のりを順番どおり並べる。
  * 黄色のボタンは画面に1つだけ。ほかの入口は小さなリンクにする。
  */
-export function Home({ done, overview, onStart, onIntro, onScreen }: Props) {
+export function Home({ done, entries, onStart, onIntro, onScreen }: Props) {
   const next = CHAPTERS.findIndex((c) => !done.has(c.id));
-  const steps = overviewSteps(overview);
-  const firstVisit = done.size === 0 && steps[0].state === 'now';
+  const firstVisit = done.size === 0 && !!entries[0] && overviewSteps(entries[0])[0].state === 'now';
 
-  // 章ごとの段階（ガイド → 演習 → 確認テスト）。2章以降の演習・確認テストはまだない
+  // 章ごとの段階（ガイド → 演習 → 確認テスト）。演習・確認テストがまだない章は、ガイドだけ
   const rows = CHAPTERS.map((c, i) => {
     const isDone = done.has(c.id);
-    const links: StepLink[] =
-      c.id === 'overview'
-        ? steps.map((s) => ({
-            label: s.label === '使い方ガイド' ? 'ガイド' : s.label === '確認テスト' && s.count ? `確認テスト ${s.count}` : s.label,
-            state: s.state,
-            go: s.state === 'locked' ? undefined : s.go,
-          }))
-        : [
-            { label: 'ガイド', state: isDone ? 'done' : i === next ? 'now' : 'todo', go: () => onStart(i) },
-            { label: '演習', state: 'locked' },
-            { label: '確認テスト', state: 'locked' },
-          ];
+    const entry = entries[i];
+    const links: StepLink[] = entry
+      ? overviewSteps(entry).map((s) => ({
+          label: s.label === '使い方ガイド' ? 'ガイド' : s.label === '確認テスト' && s.count ? `確認テスト ${s.count}` : s.label,
+          state: s.state,
+          go: s.state === 'locked' ? undefined : s.go,
+        }))
+      : [
+          { label: 'ガイド', state: isDone ? 'done' : i === next ? 'now' : 'todo', go: () => onStart(i) },
+          { label: '演習', state: 'locked' },
+          { label: '確認テスト', state: 'locked' },
+        ];
     // ガイド・演習・確認テストを全部終えたら、番号の代わりにヘルメット
     return { c, i, isDone, links, mastered: links.every((l) => l.state === 'done') };
   });
 
   // 続きから：今の章の、次にやる段階へ直接行く
   const lead =
-    next === 0
-      ? { no: 1, title: CHAPTERS[0].title, ...overviewNext(overview) }
+    next >= 0 && entries[next]
+      ? { no: next + 1, title: CHAPTERS[next].title, ...overviewNext(entries[next]) }
       : next > 0
         ? {
             no: next + 1,

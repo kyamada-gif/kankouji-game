@@ -1,11 +1,11 @@
-import type { Mission, TestItem } from './content';
-import { CLEAR_PASSES, LESSON_MISSION, MISSIONS, PASS, TEST } from './content';
+import type { Course, Mission, TestItem } from './content';
+import { CLEAR_PASSES, PASS } from './content';
 import { GUIDE } from './guide';
 import type { Edge, Flow, Method, NodeId } from './map';
 import { SCENE_REWIRE, ends, key, name, pairText } from './map';
 import type { Progress } from './progress';
 
-/** 「1. 全体像」の状態と、操作・判定。画面には依存しない（State を受け取り、新しい State を返す） */
+/** 章の演習と確認テストの状態と、操作・判定。画面には依存しない（State を受け取り、新しい State を返す） */
 
 export type OvMode = 'guide' | 'free' | 'practice' | 'test' | 'result';
 
@@ -30,6 +30,8 @@ export interface Result {
 }
 
 export interface OvState extends Answer {
+  /** どの章の問題か */
+  course: Course;
   mode: OvMode;
   progress: Progress;
   flow: Flow;
@@ -61,8 +63,9 @@ export interface OvState extends Answer {
 
 const blank = (): Answer => ({ picks: [], ops: [], start: null, line: null, reason: null });
 
-export const initState = (progress: Progress): OvState => ({
+export const initState = (progress: Progress, course: Course): OvState => ({
   ...blank(),
+  course,
   mode: 'guide',
   progress,
   flow: 'none',
@@ -87,7 +90,7 @@ export const initState = (progress: Progress): OvState => ({
 });
 
 export const isCleared = (p: Progress, no: number) => p.cleared.includes(no);
-export const allCleared = (p: Progress) => MISSIONS.every((m) => isCleared(p, m.no));
+export const allCleared = (p: Progress, c: Course) => c.missions.every((m) => isCleared(p, m.no));
 export const isPassed = (p: Progress) => p.passes >= CLEAR_PASSES;
 
 /** 消した線と引いた線。同じ操作を2回すると元に戻る */
@@ -129,7 +132,7 @@ export function goMission(s: OvState, mi: number): OvState {
     tries: 0,
     words: false,
     seek: false,
-    lesson: MISSIONS[mi].no === LESSON_MISSION && !s.progress.learned ? 0 : null,
+    lesson: s.course.missions[mi].no === s.course.lessonMission && !s.progress.learned ? 0 : null,
     howto: false,
   };
 }
@@ -146,8 +149,14 @@ export function endHowto(s: OvState): OvState {
 
 /** まだ解いていない最初の問題へ */
 export function goPractice(s: OvState): OvState {
-  if (!s.progress.howto && !s.progress.cleared.length) return goHowto(s);
-  return goMission(s, Math.max(0, MISSIONS.findIndex((m) => !isCleared(s.progress, m.no))));
+  if (s.course.howto && !s.progress.howto && !s.progress.cleared.length) return goHowto(s);
+  return goMission(
+    s,
+    Math.max(
+      0,
+      s.course.missions.findIndex((m) => !isCleared(s.progress, m.no)),
+    ),
+  );
 }
 
 function shuffled<T>(xs: T[]): T[] {
@@ -160,10 +169,10 @@ function shuffled<T>(xs: T[]): T[] {
 }
 
 /** テーマごとに1問ずつ選び、理由の選択肢の順をまぜる */
-export function pickTests(): TestItem[] {
-  const themes = [...new Set(TEST.map((t) => t.theme))];
+export function pickTests(pool: TestItem[]): TestItem[] {
+  const themes = [...new Set(pool.map((t) => t.theme))];
   return themes.map((theme) => {
-    const list = TEST.filter((t) => t.theme === theme);
+    const list = pool.filter((t) => t.theme === theme);
     const t = list[Math.floor(Math.random() * list.length)];
     if (!t.reasons) return t;
     const order = shuffled(t.reasons.map((_, i) => i));
@@ -172,7 +181,7 @@ export function pickTests(): TestItem[] {
 }
 
 export function goTest(s: OvState): OvState {
-  const tests = pickTests();
+  const tests = pickTests(s.course.test);
   return { ...s, ...blank(), mode: 'test', tests, qi: 0, answers: tests.map(blank), result: null, info: null };
 }
 
@@ -193,7 +202,7 @@ export function guideHit(s: OvState, what: string): OvState {
 
 // ---------- マップの操作 ----------
 
-const current = (s: OvState): Mission | TestItem => (s.mode === 'test' ? s.tests[s.qi] : MISSIONS[s.mi]);
+const current = (s: OvState): Mission | TestItem => (s.mode === 'test' ? s.tests[s.qi] : s.course.missions[s.mi]);
 
 const notYet = (head: string, text: string): Result => ({ ok: false, skip: true, head, text });
 
@@ -354,12 +363,11 @@ function mistake(m: Mission, s: OvState): string | null {
 }
 
 export function judge(s: OvState): OvState {
-  const m = MISSIONS[s.mi];
+  const m = s.course.missions[s.mi];
   const wait = incomplete(m, s);
   if (wait) return { ...s, start: null, result: notYet('まだ途中です', wait) };
   let text = mistake(m, s);
-  if (!text && m.reasons && s.reason !== m.reasonAns)
-    text = `マップの答えは合っています。「${m.reasonQ}」を、集めた手がかりからもう一度考えてみよう。`;
+  if (!text && m.reasons && s.reason !== m.reasonAns) text = `マップの答えは合っています。「${m.reasonQ}」を、集めた手がかりからもう一度考えてみよう。`;
   if (text) {
     const left = Object.keys(m.clues).length - (s.progress.found[m.no] ?? []).length;
     if (left > 0) text += `\n\nまだ聞いていない話が ${left} つあります。「手がかりを探す」を押してから、マップの会社や人をクリックすると聞けます。`;
