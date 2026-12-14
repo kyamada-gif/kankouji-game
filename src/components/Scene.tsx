@@ -43,6 +43,13 @@ interface Props {
   onPickTruck: (id: string) => void;
   onSelect: (id: string | null) => void;
   onMove: (id: string, x: number, y: number) => void;
+  /** 押せる物（ピット・足場など）。onSpot があるときだけ使う。人より先に当たり判定する */
+  spots?: { id: string; x: number; y: number; r: number }[];
+  onSpot?: (id: string) => void;
+  /** 物の丸印。need は押してほしい物（点滅）、sel は選んだ物、show は名前つきで見せる物 */
+  spotMarks?: { id: string; x: number; y: number; r: number; look: 'need' | 'sel' | 'show'; label?: string }[];
+  /** 下の説明文を差しかえる */
+  hint?: string;
 }
 
 const MIN_W = 260;
@@ -244,6 +251,15 @@ export function Scene(props: Props) {
     drag.current = null;
     if (!d || d.moved || editing) return;
     const p = toSvg(e.clientX, e.clientY);
+    if (props.onSpot && props.spots) {
+      const s = props.spots
+        .filter((x) => Math.hypot(x.x - p.x, x.y - p.y) <= x.r)
+        .sort((a, b) => Math.hypot(a.x - p.x, a.y - p.y) / a.r - Math.hypot(b.x - p.x, b.y - p.y) / b.r)[0];
+      if (s) {
+        props.onSpot(s.id);
+        return;
+      }
+    }
     if (mode === 'A') {
       const a = hitActor(actors, p.x, p.y);
       if (a) props.onPickActor(a.id);
@@ -532,6 +548,41 @@ export function Scene(props: Props) {
             return null;
           })}
 
+        {/* 物の丸印（3章：現場の絵で学ぶ） */}
+        {props.spotMarks?.map((m) => {
+          const color = m.look === 'sel' ? '#f2b705' : m.look === 'need' ? '#4d8cff' : '#ffffff';
+          return (
+            <g key={m.id} pointerEvents="none" className={m.look === 'need' ? 'spot-need' : undefined}>
+              <circle cx={m.x} cy={m.y} r={m.r} fill="none" stroke="#111" strokeOpacity={0.5} strokeWidth={7} vectorEffect="non-scaling-stroke" />
+              <circle cx={m.x} cy={m.y} r={m.r} fill="none" stroke={color} strokeWidth={3.5} vectorEffect="non-scaling-stroke" />
+              {m.label && (
+                <g>
+                  <rect
+                    x={m.x - ((m.label.length * 12 + 14) * unit) / 2}
+                    y={m.y - m.r - 24 * unit}
+                    width={(m.label.length * 12 + 14) * unit}
+                    height={19 * unit}
+                    rx={4 * unit}
+                    fill={m.look === 'sel' ? '#f2b705' : '#14171a'}
+                    fillOpacity={0.92}
+                  />
+                  <text
+                    x={m.x}
+                    y={m.y - m.r - 10 * unit}
+                    fontSize={12 * unit}
+                    fill={m.look === 'sel' ? '#111' : '#fff'}
+                    textAnchor="middle"
+                    fontWeight={700}
+                    fontFamily="'Hiragino Sans','Noto Sans JP',sans-serif"
+                  >
+                    {m.label}
+                  </text>
+                </g>
+              )}
+            </g>
+          );
+        })}
+
         {misses.map((m) => (
           <g key={m.id} className="miss-mark" pointerEvents="none">
             <circle cx={m.x} cy={m.y} r={14 * unit} fill="rgba(0,0,0,.35)" />
@@ -572,13 +623,14 @@ export function Scene(props: Props) {
         </button>
       </div>
       <p className="scene-hint">
-        {mode === 'A' && quizTags
+        {props.hint ??
+          (mode === 'A' && quizTags
           ? '問題の人を探して押してください。'
           : mode === 'A'
             ? '人を押すと、その人の仕事が分かります。'
             : mode === 'B'
               ? '危ないと思う人や物を押してください。'
-              : 'トラックを押すと、荷物の中身と行き先が分かります。'}
+              : 'トラックを押すと、荷物の中身と行き先が分かります。')}
         ルーペで細部まで見えます。ドラッグで移動、ホイールで拡大。
       </p>
     </div>

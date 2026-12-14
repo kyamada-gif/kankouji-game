@@ -23,6 +23,9 @@ import { accessFor } from "./learn/unlock";
 import { SideCoach, SideFree } from "./learn/Coach";
 import { SiteCard } from "./learn/SiteCard";
 import { SITE_TASKS } from "./learn/siteTasks";
+import type { SceneMode } from "./sceneLesson/SceneLessonView";
+import { SceneLessonView } from "./sceneLesson/SceneLessonView";
+import * as STAGES_SCENE from "./sceneLesson/stagesScene";
 import { RoleQuiz } from "./components/RoleQuiz";
 import type { QuizResult } from "./learn/quiz";
 import { quizKey, quizRoles } from "./learn/quiz";
@@ -78,7 +81,7 @@ function saveDone(d: Set<string>) {
   }
 }
 
-type Screen = "home" | "intro" | "overview" | "site" | "industry";
+type Screen = "home" | "intro" | "overview" | "site" | "industry" | "scene";
 
 const OV_NAMES = {
   guide: "使い方ガイド",
@@ -140,7 +143,36 @@ export default function App() {
   const cur = ovs[ovAt];
   const setCur = actOn(ovAt);
 
+  // 現場の絵で学ぶ章（今は3章だけ）。ガイド・演習・確認テストを断面図の上で進める
+  const SCENE_CHAPTERS: Record<number, typeof STAGES_SCENE> = { 2: STAGES_SCENE };
+  const [scene, setScene] = useState<{
+    chapter: number;
+    mode: SceneMode;
+    mi?: number;
+    key: string;
+  } | null>(null);
+  const [sceneWhere, setSceneWhere] = useState<{
+    mode: SceneMode;
+    count?: string;
+  }>({ mode: "guide" });
+  const openScene = (chapter: number, mode: SceneMode, mi?: number) => {
+    setTour(null);
+    setCurrent(null);
+    setSite(null);
+    setScene({ chapter, mode, mi, key: `${chapter}-${mode}-${Date.now()}` });
+    setSceneWhere({ mode });
+    setScreen("scene");
+  };
+
   const openOverview = (chapter: number, go: (s: OvState) => OvState) => {
+    if (SCENE_CHAPTERS[chapter]) {
+      const probe = go(ovs[chapter]);
+      return openScene(
+        chapter,
+        probe.mode === "test" ? "test" : probe.mode === "guide" ? "guide" : "practice",
+        probe.mode === "practice" ? probe.mi : undefined,
+      );
+    }
     setTour(null);
     setCurrent(null);
     setSite(null);
@@ -180,7 +212,10 @@ export default function App() {
     guideText: s.course.guideText,
     guideButton: "ガイドを始める",
     onGuide: () => guideFrom(i),
-    onSite: SITE_TASKS[s.course.id] ? () => openSite(i) : undefined,
+    onSite:
+      SITE_TASKS[s.course.id] && !SCENE_CHAPTERS[i]
+        ? () => openSite(i)
+        : undefined,
     onPractice: () => openOverview(i, goPractice),
     onTest: () => openOverview(i, goTest),
   }));
@@ -451,6 +486,22 @@ export default function App() {
                 <strong>{tourLabel(intro)}</strong>
                 <span className="screen-tag">はじめに</span>
               </div>
+            ) : screen === "scene" && scene ? (
+              <div className="where">
+                <strong>{tourLabel(scene.chapter)}</strong>
+                <span className="screen-tag">
+                  {sceneWhere.mode === "guide"
+                    ? "ガイド"
+                    : OV_NAMES[sceneWhere.mode]}
+                </span>
+                {(sceneWhere.count || sceneWhere.mode === "practice") && (
+                  <span className="where-count">
+                    {sceneWhere.mode === "practice"
+                      ? `クリア ${ovs[scene.chapter].progress.cleared.length} / ${SCENE_CHAPTERS[scene.chapter].MISSIONS.length}`
+                      : sceneWhere.count}
+                  </span>
+                )}
+              </div>
             ) : screen === "overview" ? (
               <div className="where">
                 <strong>
@@ -561,6 +612,32 @@ export default function App() {
           }
           onStart={() => beginChapter(intro)}
           onHome={goHome}
+        />
+      ) : screen === "scene" && scene ? (
+        <SceneLessonView
+          key={scene.key}
+          lesson={{
+            chapter: scene.chapter,
+            title: CHAPTERS[scene.chapter].title,
+            guide: SCENE_CHAPTERS[scene.chapter].GUIDE,
+            missions: SCENE_CHAPTERS[scene.chapter].MISSIONS,
+            test: SCENE_CHAPTERS[scene.chapter].TEST,
+          }}
+          progress={ovs[scene.chapter].progress}
+          onProgress={(p) =>
+            actOn(scene.chapter)((s) => ({ ...s, progress: p }))
+          }
+          start={{ mode: scene.mode, mi: scene.mi }}
+          onHome={goHome}
+          onWhere={setSceneWhere}
+          next={
+            scene.chapter < CHAPTERS.length - 1
+              ? {
+                  title: CHAPTERS[scene.chapter + 1].title,
+                  go: () => startChapter(scene.chapter + 1),
+                }
+              : null
+          }
         />
       ) : screen === "overview" ? (
         <OverviewView

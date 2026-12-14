@@ -2899,3 +2899,46 @@ button.ghost:disabled {
     animation: none;
   }
 }
+
+/* 現場の絵で学ぶ章（3章） */
+.scene-lesson .side-guide .ov-card {
+  gap: 12px;
+}
+
+.scene-stages {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+}
+
+.scene-stages .ov-reason {
+  margin: 0;
+}
+
+.scene-hints {
+  margin: 0;
+  padding-left: 1.3em;
+  color: var(--ink-2);
+  font-size: 14px;
+}
+
+.scene-info {
+  margin-top: 10px;
+}
+
+.spot-need circle:last-of-type {
+  animation: spot-need 1.2s ease-in-out infinite;
+}
+
+@keyframes spot-need {
+  50% {
+    stroke-width: 7;
+    stroke-opacity: 0.5;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .spot-need circle:last-of-type {
+    animation: none;
+  }
+}
