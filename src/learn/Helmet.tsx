@@ -13,3 +13,14 @@ export function Helmet({ size = 28 }: { size?: number }) {
     </svg>
   );
 }
+
+/** メダルのまわりのキラキラ */
+export function Sparkles() {
+  return (
+    <>
+      {[0, 1, 2].map((i) => (
+        <i key={i} className={`spark spark-${i}`} aria-hidden="true" />
+      ))}
+    </>
+  );
+}

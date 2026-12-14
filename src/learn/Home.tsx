@@ -2,7 +2,9 @@ import { Defs } from '../scene/Defs';
 import type { ScreenName } from './chapters';
 import { CHAPTERS } from './chapters';
 import { THUMBS } from './chapterThumbs';
-import { Helmet } from './Helmet';
+import { passesOf } from '../overview/content';
+import { Gauge } from './Gauge';
+import { Helmet, Sparkles } from './Helmet';
 import type { OverviewEntry } from './OverviewActions';
 import { overviewNext, overviewSteps } from './OverviewActions';
 
@@ -89,7 +91,24 @@ export function Home({ done, entries, onStart, onIntro, onScreen, final }: Props
         : finalNow
           ? { head: '総合テスト', what: `全部の章から${final.count}問`, label: final.best === null ? '総合テストを受ける' : '総合テストをもう一度受ける', go: final.go }
           : null;
-  const finalMark = final.passed ? <Helmet /> : '★';
+  // 今の章の進み具合。ガイド・演習1問・確認テストの合格1回を、同じ重さで数える
+  const gauge =
+    next >= 0 && entries[next] && !firstVisit
+      ? (() => {
+          const e = entries[next]!;
+          const need = passesOf(e.course);
+          const done = (overviewSteps(e)[0].state === 'done' ? 1 : 0) + e.progress.cleared.length + Math.min(e.progress.passes, need);
+          return { id: e.course.id, value: done / (1 + e.course.missions.length + need) };
+        })()
+      : null;
+  const finalMark = final.passed ? (
+    <>
+      <Helmet />
+      <Sparkles />
+    </>
+  ) : (
+    '★'
+  );
   const finalDesc = final.open
     ? `全部の章から${final.count}問。ヒントなしで、80点で合格です。`
     : '全部の章をクリアすると受けられます。章をまたいで、全部の章から出題します。';
@@ -110,7 +129,14 @@ export function Home({ done, entries, onStart, onIntro, onScreen, final }: Props
             <li key={c.id} className={[mastered ? 'is-done is-mastered' : '', i === next ? 'is-now' : ''].join(' ')}>
               <button type="button" onClick={() => onIntro(i)} title={`${i + 1}. ${c.title}`} aria-current={i === next ? 'step' : undefined}>
                 <span className="home-track-mark" aria-hidden="true">
-                  {mastered ? <Helmet /> : i + 1}
+                  {mastered ? (
+                    <>
+                      <Helmet />
+                      <Sparkles />
+                    </>
+                  ) : (
+                    i + 1
+                  )}
                 </span>
                 <span className="home-track-label">{c.title}</span>
               </button>
@@ -148,6 +174,7 @@ export function Home({ done, entries, onStart, onIntro, onScreen, final }: Props
               <button type="button" className="primary home-go" onClick={firstVisit ? () => onIntro(0) : lead.go}>
                 {firstVisit ? 'はじめる' : lead.label}
               </button>
+              {gauge && <Gauge key={gauge.id} id={gauge.id} value={gauge.value} />}
             </>
           ) : (
             <div>
@@ -175,7 +202,14 @@ export function Home({ done, entries, onStart, onIntro, onScreen, final }: Props
                   {THUMBS[c.id]}
                 </span>
                 <span className="path-no" aria-hidden="true" title={mastered ? `${c.title}をクリア` : undefined}>
-                  {mastered ? <Helmet /> : i + 1}
+                  {mastered ? (
+                    <>
+                      <Helmet />
+                      <Sparkles />
+                    </>
+                  ) : (
+                    i + 1
+                  )}
                 </span>
                 <span className="path-body">
                   <strong>

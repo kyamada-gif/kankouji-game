@@ -1665,8 +1665,9 @@ button.primary {
 }
 
 .home-track .is-mastered .home-track-mark {
-  border-color: #c99700;
-  background: #fff6d6;
+  width: 42px;
+  height: 42px;
+  margin-top: -3px;
 }
 
 .home-track .is-now .home-track-mark {
@@ -1839,12 +1840,111 @@ button.primary {
 }
 
 .path li.is-mastered .path-no {
-  width: 38px;
-  height: 38px;
-  margin: 0 -5px;
-  border: 2px solid #c99700;
-  background: #fff6d6;
-  box-shadow: 0 0 0 3px rgb(242 183 5 / 25%);
+  width: 40px;
+  height: 40px;
+  margin: 0 -6px;
+}
+
+/* クリアのメダル：金色の丸に、淡い光と、まわりのキラキラ */
+.home-track .is-mastered .home-track-mark,
+.path li.is-mastered .path-no,
+.medal-big {
+  position: relative;
+  border: 2px solid #d9a400;
+  background: radial-gradient(circle at 34% 28%, #fffef5 0%, #fff1b8 38%, #ffd95a 72%, #f2b705 100%);
+  box-shadow:
+    inset 0 0 0 2px rgb(255 255 255 / 70%),
+    0 0 0 3px rgb(255 214 77 / 30%),
+    0 0 14px 3px rgb(255 200 40 / 45%);
+  animation: medal-glow 2.8s ease-in-out infinite alternate;
+}
+
+@keyframes medal-glow {
+  to {
+    box-shadow:
+      inset 0 0 0 2px rgb(255 255 255 / 70%),
+      0 0 0 4px rgb(255 214 77 / 40%),
+      0 0 22px 7px rgb(255 205 40 / 60%);
+  }
+}
+
+.spark {
+  position: absolute;
+  width: 10px;
+  height: 10px;
+  background: #fff;
+  clip-path: polygon(50% 0, 62% 38%, 100% 50%, 62% 62%, 50% 100%, 38% 62%, 0 50%, 38% 38%);
+  filter: drop-shadow(0 0 2px #ffc800);
+  pointer-events: none;
+  animation: spark 2.4s ease-in-out infinite;
+}
+
+.spark-0 {
+  top: -4px;
+  right: -3px;
+}
+
+.spark-1 {
+  bottom: 0;
+  left: -5px;
+  width: 7px;
+  height: 7px;
+  animation-delay: 0.8s;
+}
+
+.spark-2 {
+  top: 2px;
+  left: -2px;
+  width: 6px;
+  height: 6px;
+  animation-delay: 1.6s;
+}
+
+@keyframes spark {
+  0%,
+  100% {
+    opacity: 0;
+    transform: scale(0.3) rotate(0deg);
+  }
+  45% {
+    opacity: 1;
+    transform: scale(1) rotate(45deg);
+  }
+  70% {
+    opacity: 0;
+    transform: scale(0.5) rotate(90deg);
+  }
+}
+
+/* 進み具合のゲージ（続きから）。数字は出さず、棒がふわっと伸びる */
+.gauge {
+  flex-basis: 100%;
+  height: 8px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--line);
+}
+
+.gauge i {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, #ffe48a, #f2b705);
+  box-shadow: 0 0 10px 1px rgb(242 183 5 / 55%);
+  transition: width 1.6s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .home-track .is-mastered .home-track-mark,
+  .path li.is-mastered .path-no,
+  .medal-big,
+  .spark {
+    animation: none;
+  }
+
+  .gauge i {
+    transition: none;
+  }
 }
 
 .path li.is-mastered .path-no svg {

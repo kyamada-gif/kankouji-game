@@ -973,6 +973,36 @@
   animation: ov-clear-in 0.5s ease-out;
 }
 
+.medal-big {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 92px;
+  height: 92px;
+  border-radius: 50%;
+}
+
+.medal-big .spark-0 {
+  top: -2px;
+  right: 2px;
+  width: 18px;
+  height: 18px;
+}
+
+.medal-big .spark-1 {
+  bottom: 4px;
+  left: -6px;
+  width: 13px;
+  height: 13px;
+}
+
+.medal-big .spark-2 {
+  top: 8px;
+  left: 0;
+  width: 10px;
+  height: 10px;
+}
+
 .ov-clear h2 {
   margin: 0 0 4px;
   font-size: 22px;

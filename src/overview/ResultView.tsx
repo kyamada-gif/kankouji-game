@@ -1,4 +1,4 @@
-import { Helmet } from '../learn/Helmet';
+import { Helmet, Sparkles } from '../learn/Helmet';
 import { PASS, passesOf } from './content';
 import type { OvState } from './engine';
 import { answerText, grade, rightText, scoreOf } from './engine';
@@ -33,7 +33,10 @@ export function ResultView({ s, onMission, onRetry, onHome, next }: Props) {
     <>
       {justCleared && (
         <section className="ov-clear" role="status">
-          <Helmet size={72} />
+          <span className="medal-big">
+            <Helmet size={64} />
+            <Sparkles />
+          </span>
           <div>
             <h2>{final ? '総合テスト合格' : `${s.course.chapter + 1}章クリア`}</h2>
             <p>
