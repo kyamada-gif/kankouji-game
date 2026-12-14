@@ -17,10 +17,12 @@ export interface Progress {
   learned: boolean;
   /** 演習の「使い方」を見たか */
   howto: boolean;
+  /** 「現場で見る」を終えたか */
+  site: boolean;
 }
 
 export function parseProgress(json: string | null): Progress {
-  const p: Progress = { cleared: [], found: {}, best: null, passes: 0, seen: false, learned: false, howto: false };
+  const p: Progress = { cleared: [], found: {}, best: null, passes: 0, seen: false, learned: false, howto: false, site: false };
   try {
     const raw = JSON.parse(json ?? 'null');
     if (!raw || typeof raw !== 'object') return p;
@@ -33,6 +35,7 @@ export function parseProgress(json: string | null): Progress {
     p.seen = raw.seen === true;
     p.learned = raw.learned === true;
     p.howto = raw.howto === true;
+    p.site = raw.site === true;
   } catch {
     /* 壊れていたら最初から */
   }

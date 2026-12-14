@@ -72,8 +72,8 @@ export function Home({ done, entries, onStart, onIntro, onScreen, final }: Props
           { label: '演習', state: 'locked' },
           { label: '確認テスト', state: 'locked' },
         ];
-    // ガイド・演習・確認テストを全部終えたら、番号の代わりにヘルメット
-    return { c, i, isDone, links, mastered: links.every((l) => l.state === 'done') };
+    // 確認テストをクリアしたら、番号の代わりにヘルメット（「現場で見る」をとばしていても）
+    return { c, i, isDone, links, mastered: links[links.length - 1].state === 'done' };
   });
 
   // 続きから：今の章の、次にやる段階へ直接行く。全部の章を終えたら総合テスト
@@ -91,14 +91,17 @@ export function Home({ done, entries, onStart, onIntro, onScreen, final }: Props
         : finalNow
           ? { head: '総合テスト', what: `全部の章から${final.count}問`, label: final.best === null ? '総合テストを受ける' : '総合テストをもう一度受ける', go: final.go }
           : null;
-  // 今の章の進み具合。ガイド・演習1問・確認テストの合格1回を、同じ重さで数える
+  // 今の章の進み具合。ガイド・現場で見る・演習1問・確認テストの合格1回を、同じ重さで数える
   const gauge =
     next >= 0 && entries[next] && !firstVisit
       ? (() => {
           const e = entries[next]!;
           const need = passesOf(e.course);
-          const done = (overviewSteps(e)[0].state === 'done' ? 1 : 0) + e.progress.cleared.length + Math.min(e.progress.passes, need);
-          return { id: e.course.id, value: done / (1 + e.course.missions.length + need) };
+          const steps = overviewSteps(e);
+          const one = (key: string) => (steps.find((s) => s.key === key)?.state === 'done' ? 1 : 0);
+          const site = steps.some((s) => s.key === 'site');
+          const done = one('guide') + one('site') + e.progress.cleared.length + Math.min(e.progress.passes, need);
+          return { id: e.course.id, value: done / (1 + (site ? 1 : 0) + e.course.missions.length + need) };
         })()
       : null;
   const finalMark = final.passed ? (

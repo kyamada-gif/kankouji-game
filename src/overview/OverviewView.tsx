@@ -17,6 +17,8 @@ interface Props {
   s: OvState;
   act: Act;
   onHome: () => void;
+  /** ガイドの最後に進む先。なければ演習 */
+  afterGuide?: { label: string; go: () => void };
   /** 間違えた問題を、その問題が出た章の演習で見直す */
   onReview: (chapter: number, mi: number) => void;
   /** 次の章。最後の章なら null */
@@ -133,7 +135,7 @@ function MapControls({ s, act }: { s: OvState; act: Act }) {
 }
 
 /** 章のマップ：使い方ガイド・自由に触る（1章のみ）・演習・確認テスト */
-export function OverviewView({ s, act, onHome, onReview, next }: Props) {
+export function OverviewView({ s, act, onHome, onReview, afterGuide, next }: Props) {
   const t = useClock(s.mode === 'guide' && !s.stepOk && !s.course.guide[s.step].last, s.step);
   const guide = s.mode === 'guide' ? guideView(s.course.guide, s.step, t, s.stepOk, s.stepCount) : null;
   const top = useRef<HTMLElement>(null);
@@ -163,7 +165,14 @@ export function OverviewView({ s, act, onHome, onReview, next }: Props) {
         <MapBoard s={map} guide={guide} lines={lines} onNode={(id) => act((c) => pickNode(c, id))} onLine={(k, added) => act((c) => pickLine(c, k, added))} />
       </section>
       <aside className="ov-aside">
-        {s.mode === 'guide' && guide && <GuidePanel s={s} act={act} view={guide} onPractice={() => act(goPractice)} onFree={() => act(goFree)} />}
+        {s.mode === 'guide' && guide && <GuidePanel
+            s={s}
+            act={act}
+            view={guide}
+            nextLabel={afterGuide?.label}
+            onPractice={afterGuide?.go ?? (() => act(goPractice))}
+            onFree={() => act(goFree)}
+          />}
         {s.mode === 'free' && <FreePanel s={s} lines={lines} onPractice={() => act(goPractice)} onGuide={() => act((c) => goGuide(c, 0))} />}
         {s.mode === 'practice' && <PracticePanel s={s} act={act} />}
         {s.mode === 'test' && <TestPanel s={s} act={act} item={s.tests[s.qi]} />}

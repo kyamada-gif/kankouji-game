@@ -9,6 +9,8 @@ interface Props {
   act: Act;
   view: GuideView;
   onPractice: () => void;
+  /** 最後のステップのボタン。なければ「演習を始める」 */
+  nextLabel?: string;
   onFree: () => void;
 }
 
@@ -19,7 +21,7 @@ function missText(need: unknown) {
   return '光っているところを押してみましょう。';
 }
 
-export function GuidePanel({ s, act, view, onPractice, onFree }: Props) {
+export function GuidePanel({ s, act, view, onPractice, nextLabel, onFree }: Props) {
   const GUIDE = s.course.guide;
   const talk = s.course.guideTalk;
   const g = GUIDE[s.step];
@@ -52,7 +54,7 @@ export function GuidePanel({ s, act, view, onPractice, onFree }: Props) {
         {g.last && (
           <div className="ov-stack">
             <button type="button" className="primary" onClick={onPractice}>
-              演習を始める
+              {nextLabel ?? '演習を始める'}
             </button>
             <button type="button" className="ov-btn" onClick={onFree}>
               先に自由に触ってみる

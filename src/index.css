@@ -2862,3 +2862,40 @@ button.ghost:disabled {
   font-size: 13px;
 }
 
+
+/* 「現場で見る」の課題カード */
+.site-card .ov-tag {
+  margin-bottom: 6px;
+}
+
+.site-dots {
+  display: flex;
+  gap: 6px;
+}
+
+.site-dots i {
+  width: 14px;
+  height: 14px;
+  border: 2px solid var(--line);
+  border-radius: 50%;
+  background: var(--surface);
+}
+
+.site-dots i.is-on {
+  border-color: #2e7d4f;
+  background: #2e7d4f;
+  animation: site-dot 0.5s ease-out;
+}
+
+@keyframes site-dot {
+  50% {
+    transform: scale(1.4);
+    box-shadow: 0 0 8px 2px rgb(242 183 5 / 70%);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .site-dots i.is-on {
+    animation: none;
+  }
+}
