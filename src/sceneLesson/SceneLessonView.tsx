@@ -99,6 +99,15 @@ interface Clue {
   key: string;
   name: string;
   text: string;
+  /** この問題の手がかり（答えにつながる気づき）か、ただの説明か */
+  hit: boolean;
+}
+
+/** 手がかりのキー（「id」か「id@時期」）から、物か人の名前 */
+function clueName(key: string) {
+  const id = key.split('@')[0];
+  const a = ACTORS.find((x) => x.id === id);
+  return a ? ROLES[a.role].short : spotById(id).name;
 }
 
 const MARK = [
@@ -128,6 +137,8 @@ export function SceneLessonView({ lesson, progress, onProgress, start, onHome, n
   const [clues, setClues] = useState<Clue[]>([]);
   const [verdict, setVerdict] = useState<{ ok: boolean; text: string } | null>(null);
   const [hints, setHints] = useState(0);
+  /** 判定で間違えた回数。ヒントは、間違えたあとにだけ出す */
+  const [misses, setMisses] = useState(0);
   const [tests, setTests] = useState<SceneQ[]>(() => (start.mode === 'test' ? pickTests(lesson.test) : []));
   const [qi, setQi] = useState(0);
   const [answers, setAnswers] = useState<Ans[]>(() => tests.map(blank));
@@ -171,6 +182,7 @@ export function SceneLessonView({ lesson, progress, onProgress, start, onHome, n
     setInfo(null);
     setVerdict(null);
     setHints(0);
+    setMisses(0);
     setStage(lesson.missions[i].stage);
     setFocusKey(`m${i}-${Date.now()}`);
     where('practice');
@@ -208,12 +220,15 @@ export function SceneLessonView({ lesson, progress, onProgress, start, onHome, n
 
   // ---------- 絵の操作 ----------
   const collect = (kind: 'spot' | 'actor', id: string) => {
-    const c: Clue =
-      kind === 'spot'
-        ? { key: `${id}@${stage}`, name: spotById(id).name, text: spotText(spotById(id), stage) }
+    // この問題の手がかりがあれば、そちらを出す。なければ、物や人のふつうの説明
+    const hitKey = m.clues?.[`${id}@${stage}`] !== undefined ? `${id}@${stage}` : m.clues?.[id] !== undefined ? id : null;
+    const c: Clue = hitKey
+      ? { key: hitKey, name: clueName(hitKey), text: m.clues![hitKey], hit: true }
+      : kind === 'spot'
+        ? { key: `${id}@${stage}`, name: spotById(id).name, text: spotText(spotById(id), stage), hit: false }
         : (() => {
             const a = ACTORS.find((x) => x.id === id)!;
-            return { key: id, name: ROLES[a.role].short, text: a.doing };
+            return { key: id, name: ROLES[a.role].short, text: a.doing, hit: false };
           })();
     setClues((cs) => [c, ...cs.filter((x) => x.key !== c.key)]);
   };
@@ -245,6 +260,10 @@ export function SceneLessonView({ lesson, progress, onProgress, start, onHome, n
     if (mode === 'guide' && g.need && 'stage' in g.need && g.need.stage === s) setStepOk(true);
   };
 
+  const miss = (v: { ok: false; text: string }) => {
+    setMisses((n) => n + 1);
+    setVerdict(v);
+  };
   const judge = () => {
     if (!answered(m, ans))
       return setVerdict({
@@ -258,9 +277,9 @@ export function SceneLessonView({ lesson, progress, onProgress, start, onHome, n
       });
     if (!mainOk(m, ans)) {
       const key = m.kind === 'find' ? ans.spot! : String(ans.stage);
-      return setVerdict({ ok: false, text: m.ng?.[key] ?? 'もう一度、絵をよく見てみよう。ヒントも使えます。' });
+      return miss({ ok: false, text: m.ng?.[key] ?? 'もう一度、絵をよく見てみよう。ヒントも使えます。' });
     }
-    if (m.reasons && ans.reason !== m.reasonAns) return setVerdict({ ok: false, text: `答えは合っています。「${m.reasonQ}」を、もう一度考えてみよう。` });
+    if (m.reasons && ans.reason !== m.reasonAns) return miss({ ok: false, text: `答えは合っています。「${m.reasonQ}」を、もう一度考えてみよう。` });
     if (!progress.cleared.includes(m.no)) onProgress({ ...progress, cleared: [...progress.cleared, m.no] });
     setVerdict({ ok: true, text: m.ok });
   };
@@ -543,9 +562,9 @@ export function SceneLessonView({ lesson, progress, onProgress, start, onHome, n
             ))}
           </ol>
         )}
-        {!won && hints < m.hints.length && (
+        {!won && misses > 0 && hints < m.hints.length && (
           <button type="button" className="ov-link" onClick={() => setHints((h) => h + 1)}>
-            ヒントを見る
+            行き詰まったら、ヒントを見る
           </button>
         )}
         {!won && answerParts}
@@ -558,6 +577,23 @@ export function SceneLessonView({ lesson, progress, onProgress, start, onHome, n
           <div className="ov-verdict" role="status">
             <h3 className={verdict.ok ? 'is-ok' : 'is-ng'}>{verdict.ok ? '◎ 正解' : '× もう一度'}</h3>
             <p>{verdict.text}</p>
+            {won && m.clues && (
+              <div className="scene-keys">
+                <p className="scene-keys-title">決め手になった手がかり</p>
+                {Object.entries(m.clues).map(([key, text]) => {
+                  const got = clues.some((c) => c.key === key);
+                  return (
+                    <div key={key} className={got ? 'ov-clue is-hit' : 'ov-clue is-missed'}>
+                      <span>
+                        {clueName(key)}
+                        {!got && '（見つけていなかった手がかり）'}
+                      </span>
+                      {text}
+                    </div>
+                  );
+                })}
+              </div>
+            )}
             {won && mi < lesson.missions.length - 1 && (
               <button type="button" className="primary" onClick={() => goMission(mi + 1)}>
                 次の問題へ
@@ -652,16 +688,39 @@ export function SceneLessonView({ lesson, progress, onProgress, start, onHome, n
             <div className="ov-clues scene-info scene-clues" aria-live="polite">
               <h3 className="scene-clues-title">
                 <span aria-hidden="true">🔍</span> 集めた手がかり
+                {m.clues && (
+                  // 見つけた数は数字で出さず、丸の色だけで「まだありそう」を感じさせる
+                  <span className="scene-clue-dots" aria-hidden="true">
+                    {Object.keys(m.clues).map((key) => (
+                      <i key={key} className={clues.some((c) => c.key === key) ? 'is-on' : undefined} />
+                    ))}
+                  </span>
+                )}
               </h3>
               {clues.length === 0 ? (
-                <p className="scene-clues-empty">絵の中の物や人を押すと、ここに手がかりがたまります。</p>
+                <p className="scene-clues-empty">絵の中の物や人を押して、手がかりを探そう。</p>
               ) : (
-                clues.map((c, i) => (
-                  <div key={c.key} className={i === 0 ? 'ov-clue is-new' : 'ov-clue'}>
-                    <span>{c.name}</span>
-                    {c.text}
-                  </div>
-                ))
+                <>
+                  {clues
+                    .filter((c) => c.hit)
+                    .map((c) => (
+                      <div key={c.key} className={c === clues[0] ? 'ov-clue is-hit is-new' : 'ov-clue is-hit'}>
+                        <span>
+                          <b className="scene-clue-tag">手がかり</b>
+                          {c.name}
+                        </span>
+                        {c.text}
+                      </div>
+                    ))}
+                  {clues
+                    .filter((c) => !c.hit)
+                    .map((c) => (
+                      <div key={c.key} className={c === clues[0] ? 'ov-clue is-memo is-new' : 'ov-clue is-memo'}>
+                        <span>{c.name}</span>
+                        {c.text}
+                      </div>
+                    ))}
+                </>
               )}
             </div>
           )}

@@ -2997,9 +2997,95 @@ button.ghost:disabled {
   font-size: 13px;
 }
 
-.scene-clues .ov-clue.is-new {
+.scene-clues-title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+/* 手がかりの丸。見つけた分だけ黄色になる */
+.scene-clue-dots {
+  display: inline-flex;
+  gap: 5px;
+  margin-left: auto;
+}
+
+.scene-clue-dots i {
+  width: 11px;
+  height: 11px;
+  border: 2px solid #d8b23a;
+  border-radius: 50%;
+  background: #fff;
+  transition: background 0.3s;
+}
+
+.scene-clue-dots i.is-on {
+  background: #f2b705;
   border-color: #f2b705;
-  box-shadow: 0 0 0 2px rgb(242 183 5 / 35%);
+}
+
+/* この問題の手がかり：目立たせる */
+.ov-clue.is-hit {
+  border: 2px solid #f2b705;
+  background: #fff;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.scene-clue-tag {
+  display: inline-block;
+  margin-right: 6px;
+  padding: 0 6px;
+  border-radius: 4px;
+  background: #f2b705;
+  color: #1d1d1d;
+  font-size: 11px;
+}
+
+/* ただの説明：控えめに */
+.ov-clue.is-memo {
+  border-style: dashed;
+  background: transparent;
+  color: var(--ink-2);
+  font-size: 12px;
+}
+
+.scene-clues .ov-clue.is-new {
+  animation: clue-in 0.5s ease-out;
+}
+
+.scene-clues .ov-clue.is-hit.is-new {
+  box-shadow: 0 0 0 3px rgb(242 183 5 / 40%);
+}
+
+@keyframes clue-in {
+  from {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+}
+
+.scene-keys {
+  display: grid;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.scene-keys-title {
+  margin: 0;
+  font-weight: 700;
+  font-size: 14px;
+}
+
+.ov-clue.is-missed {
+  border-style: dashed;
+  opacity: 0.75;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .scene-clues .ov-clue.is-new {
+    animation: none;
+  }
 }
 
 .scene-lesson .side {
