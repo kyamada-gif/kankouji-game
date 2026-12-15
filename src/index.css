@@ -628,7 +628,7 @@ blockquote {
   border-radius: 50%;
   overflow: hidden;
   border: 3px solid #f2b705;
-  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.5);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.4);
   pointer-events: none;
   background: #2b2e31;
 }
@@ -637,6 +637,31 @@ blockquote {
   width: 100%;
   height: 100%;
   display: block;
+}
+
+/* ルーペの真ん中の印（カーソルの所がここに写る） */
+.lens::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 10px;
+  height: 10px;
+  margin: -5px 0 0 -5px;
+  border: 2px solid #f2b705;
+  border-radius: 50%;
+}
+
+/* カーソルの所。ルーペがどこを写しているかを示す */
+.lens-dot {
+  position: absolute;
+  width: 12px;
+  height: 12px;
+  margin: -6px 0 0 -6px;
+  border: 2px solid #f2b705;
+  border-radius: 50%;
+  box-shadow: 0 0 0 2px rgba(0, 0, 0, 0.35);
+  pointer-events: none;
 }
 
 .zoom button[aria-pressed='true'] {

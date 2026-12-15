@@ -53,8 +53,11 @@ interface Props {
 }
 
 const MIN_W = 260;
-const LENS_R = 110;
-const LENS_ZOOM = 2.5;
+/** ルーペの半径（画面px）。カーソルの少し上に出して、指している所を隠さない */
+const LENS_R = 75;
+const LENS_ZOOM = 2;
+/** ここより拡大していたら、ルーペは出さない（もう十分大きいので） */
+const LENS_MAX_VIEW = W / 2.2;
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
 
 function fit(v: View): View {
@@ -143,7 +146,7 @@ export function Scene(props: Props) {
   const [view, setView] = useState<View>({ x: 0, y: 0, w: W });
   const [size, setSize] = useState({ w: 1000, h: 750 });
   const [misses, setMisses] = useState<{ id: number; x: number; y: number }[]>([]);
-  const [lensOn, setLensOn] = useState(false);
+  const [lensOn, setLensOn] = useState(true);
   const [lens, setLens] = useState<{ sx: number; sy: number; x: number; y: number } | null>(null);
   const [hoverId, setHoverId] = useState<string | null>(null);
   const drag = useRef<{ sx: number; sy: number; view: View; k: number; moved: boolean; hazardId: string | null } | null>(null);
@@ -604,16 +607,25 @@ export function Scene(props: Props) {
         ))}
       </svg>
 
-      {lensOn && lens && !editing && (
-        <div
-          className="lens"
-          style={{ left: lens.sx - LENS_R, top: lens.sy - LENS_R, width: LENS_R * 2, height: LENS_R * 2 }}
-          aria-hidden="true"
-        >
-          <svg viewBox={`${lens.x - lensW / 2} ${lens.y - lensW / 2} ${lensW} ${lensW}`}>
-            <use href="#scene-root" />
-          </svg>
-        </div>
+      {lensOn && lens && !editing && view.w > LENS_MAX_VIEW && (
+        <>
+          <div className="lens-dot" style={{ left: lens.sx, top: lens.sy }} aria-hidden="true" />
+          <div
+            className="lens"
+            style={{
+              left: lens.sx - LENS_R,
+              // 基本はカーソルの上。上に入らないときは下に出す
+              top: lens.sy - LENS_R * 2 - 18 >= 0 ? lens.sy - LENS_R * 2 - 18 : lens.sy + 18,
+              width: LENS_R * 2,
+              height: LENS_R * 2,
+            }}
+            aria-hidden="true"
+          >
+            <svg viewBox={`${lens.x - lensW / 2} ${lens.y - lensW / 2} ${lensW} ${lensW}`}>
+              <use href="#scene-root" />
+            </svg>
+          </div>
+        </>
       )}
 
       <div className="zoom">
@@ -639,7 +651,7 @@ export function Scene(props: Props) {
             : mode === 'B'
               ? '危ないと思う人や物を押してください。'
               : 'トラックを押すと、荷物の中身と行き先が分かります。')}
-        ドラッグで移動、ホイールで拡大。細かい所は「ルーペ」で見られます。
+        ルーペで細部まで見えます。ドラッグで移動、ホイールで拡大。
       </p>
     </div>
   );
