@@ -1,6 +1,7 @@
 import * as CH1 from './content/ch1';
 import * as CH2 from './content/ch2';
 import * as CH3 from './content/ch3';
+import * as CH4 from './content/ch4';
 import * as CH8 from './content/ch8';
 import { industryBoard } from './industryBoard';
 import { sceneBoard } from './sceneBoard';
@@ -14,5 +15,6 @@ export const LESSONS: Partial<Record<number, { content: LessonContent; board: Bo
   0: { content: CH1, board: industryBoard(['flow', 'method', 'dispatch']) },
   1: { content: CH2, board: industryBoard(['dispatch', 'flow', 'method']) },
   2: { content: CH3, board: sceneBoard('A') },
+  3: { content: CH4, board: sceneBoard('A') },
   7: { content: CH8, board: industryBoard(['flow', 'method']) },
 };

@@ -262,6 +262,19 @@ export function Scene(props: Props) {
     drag.current = null;
     if (!d || d.moved || editing) return;
     const p = toSvg(e.clientX, e.clientY);
+    // 物（spots）と重なっていても、人・トラック・危険そのものを押したら、そちらを先にする
+    if (props.onSpot) {
+      if (mode === 'A') {
+        const a = hitActor(actors, p.x, p.y);
+        if (a) return props.onPickActor(a.id);
+      } else if (mode === 'C') {
+        const t = hitTruck(trucks, p.x, p.y);
+        if (t) return props.onPickTruck(t.id);
+      } else {
+        const hz = nearestHazard(p.x, p.y);
+        if (hz) return props.onHit(hz.id);
+      }
+    }
     if (props.onSpot && props.spots) {
       const s = props.spots
         .filter((x) => Math.hypot(x.x - p.x, x.y - p.y) <= x.r)
