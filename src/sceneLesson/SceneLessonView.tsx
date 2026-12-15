@@ -174,7 +174,30 @@ export function SceneLessonView({ lesson, progress, onProgress, start, onHome, n
     if (s.last && !progress.seen) onProgress({ ...progress, seen: true });
     where('guide');
   };
+  /** 演習の途中でガイドを開いたときの、戻り先（答えや手がかりはそのまま残す） */
+  const [back, setBack] = useState<{ stage: StageId } | null>(null);
+  const firstOpen = () =>
+    Math.max(
+      0,
+      lesson.missions.findIndex((x) => !progress.cleared.includes(x.no)),
+    );
+  const openGuideFromPractice = () => {
+    setBack({ stage });
+    // 時期を当てる問題では答えが見えてしまうので、前に見ていたステップを開く。ほかは、その問題の時期のステップ
+    const at = lesson.guide.findIndex((x) => x.stage === m.stage);
+    goGuide(m.kind === 'which' || at < 0 ? step : at);
+  };
+  const backToPractice = () => {
+    if (!back) return goMission(firstOpen());
+    setModeRaw('practice');
+    setStage(back.stage);
+    setInfo(null);
+    setBack(null);
+    setFocusKey(`b-${Date.now()}`);
+    where('practice');
+  };
   const goMission = (i: number) => {
+    setBack(null);
     setModeRaw('practice');
     setMi(i);
     setClues([]);
@@ -473,11 +496,24 @@ export function SceneLessonView({ lesson, progress, onProgress, start, onHome, n
     </div>
   );
 
+  // ガイドと演習の切り替え。演習から開いたガイドは、「演習」で元の問題に戻る
+  const tabs = (
+    <div className="scene-tabs" role="group" aria-label="ガイドと演習">
+      <button type="button" aria-pressed={mode === 'guide'} onClick={() => mode !== 'guide' && openGuideFromPractice()}>
+        ガイドで確かめる
+      </button>
+      <button type="button" aria-pressed={mode === 'practice'} onClick={() => mode !== 'practice' && backToPractice()}>
+        {back ? `演習 ${mi + 1}` : '演習'}
+      </button>
+    </div>
+  );
+
   let card;
   if (mode === 'guide') {
     const watch = !g.need;
     card = (
       <div className="ov-card">
+        {(back || progress.seen) && tabs}
         <div className="ov-bars">
           {lesson.guide.map((x, i) => (
             <button
@@ -497,21 +533,16 @@ export function SceneLessonView({ lesson, progress, onProgress, start, onHome, n
             <ClueText text={stepOk ? (g.done ?? '') : g.say} />
           </p>
         </div>
-        {g.last && (
-          <button
-            type="button"
-            className="primary"
-            onClick={() =>
-              goMission(
-                Math.max(
-                  0,
-                  lesson.missions.findIndex((x) => !progress.cleared.includes(x.no)),
-                ),
-              )
-            }
-          >
-            演習を始める
+        {back ? (
+          <button type="button" className="primary" onClick={backToPractice}>
+            演習 {mi + 1} に戻る
           </button>
+        ) : (
+          g.last && (
+            <button type="button" className="primary" onClick={() => goMission(firstOpen())}>
+              演習を始める
+            </button>
+          )
         )}
         <div className="ov-row">
           <button type="button" className="ov-btn" disabled={step === 0} onClick={() => goGuide(step - 1)}>
@@ -534,6 +565,7 @@ export function SceneLessonView({ lesson, progress, onProgress, start, onHome, n
     const all = lesson.missions.every((x) => progress.cleared.includes(x.no));
     card = (
       <div className="ov-card">
+        {tabs}
         <div className="ov-chips">
           {lesson.missions.map((x, i) => (
             <button

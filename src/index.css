@@ -3095,3 +3095,30 @@ button.ghost:disabled {
 .scene-lesson .scene-clues {
   margin: 12px 14px 14px;
 }
+
+/* ガイドと演習の切り替え */
+.scene-tabs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px;
+  padding: 4px;
+  border-radius: 10px;
+  background: #eef0f3;
+}
+
+.scene-tabs button {
+  padding: 7px 8px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--ink-2);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.scene-tabs button[aria-pressed='true'] {
+  background: #fff;
+  color: var(--ink);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12);
+}
