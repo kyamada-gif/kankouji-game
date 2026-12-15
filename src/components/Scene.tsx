@@ -148,6 +148,14 @@ export function Scene(props: Props) {
   const [hoverId, setHoverId] = useState<string | null>(null);
   const drag = useRef<{ sx: number; sy: number; view: View; k: number; moved: boolean; hazardId: string | null } | null>(null);
 
+  // 時期が変わったら、ズームを戻して全体を見せる（ガイドの拡大位置があれば、下でそちらを使う）
+  const lastStage = useRef(stage.id);
+  useEffect(() => {
+    if (lastStage.current === stage.id) return;
+    lastStage.current = stage.id;
+    setView({ x: 0, y: 0, w: W });
+  }, [stage.id]);
+
   useEffect(() => {
     const f = props.focus;
     if (!f) return;

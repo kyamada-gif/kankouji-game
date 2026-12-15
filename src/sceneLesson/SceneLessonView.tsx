@@ -80,6 +80,27 @@ function rightText(q: SceneQ) {
   return q.reasons ? `${main}\n${q.reasonQ} ${q.reasons[q.reasonAns!]}` : main;
 }
 
+/** 文中の「手がかり」を目立たせる */
+function ClueText({ text }: { text: string }) {
+  const parts = text.split('手がかり');
+  return (
+    <>
+      {parts.map((s, i) => (
+        <span key={i}>
+          {i > 0 && <mark className="clue-word">手がかり</mark>}
+          {s}
+        </span>
+      ))}
+    </>
+  );
+}
+
+interface Clue {
+  key: string;
+  name: string;
+  text: string;
+}
+
 const MARK = [
   { mark: '×', cls: 'is-ng', label: '不正解' },
   { mark: '△', cls: 'is-half', label: '一部正解' },
@@ -103,6 +124,8 @@ export function SceneLessonView({ lesson, progress, onProgress, start, onHome, n
   );
   const [ans, setAns] = useState<Ans>(blank);
   const [info, setInfo] = useState<{ kind: 'spot' | 'actor'; id: string } | null>(null);
+  /** 演習で集めた手がかり。新しいものが上 */
+  const [clues, setClues] = useState<Clue[]>([]);
   const [verdict, setVerdict] = useState<{ ok: boolean; text: string } | null>(null);
   const [hints, setHints] = useState(0);
   const [tests, setTests] = useState<SceneQ[]>(() => (start.mode === 'test' ? pickTests(lesson.test) : []));
@@ -143,6 +166,7 @@ export function SceneLessonView({ lesson, progress, onProgress, start, onHome, n
   const goMission = (i: number) => {
     setModeRaw('practice');
     setMi(i);
+    setClues([]);
     setAns(blank());
     setInfo(null);
     setVerdict(null);
@@ -183,6 +207,16 @@ export function SceneLessonView({ lesson, progress, onProgress, start, onHome, n
   };
 
   // ---------- 絵の操作 ----------
+  const collect = (kind: 'spot' | 'actor', id: string) => {
+    const c: Clue =
+      kind === 'spot'
+        ? { key: `${id}@${stage}`, name: spotById(id).name, text: spotText(spotById(id), stage) }
+        : (() => {
+            const a = ACTORS.find((x) => x.id === id)!;
+            return { key: id, name: ROLES[a.role].short, text: a.doing };
+          })();
+    setClues((cs) => [c, ...cs.filter((x) => x.key !== c.key)]);
+  };
   const pickSpot = (id: string) => {
     if (mode === 'guide') {
       setInfo({ kind: 'spot', id });
@@ -190,8 +224,9 @@ export function SceneLessonView({ lesson, progress, onProgress, start, onHome, n
       return;
     }
     if (mode === 'practice') {
-      if (won) return setInfo({ kind: 'spot', id });
       setInfo({ kind: 'spot', id });
+      collect('spot', id);
+      if (won) return;
       if (m.kind === 'find') {
         setAns((a) => ({ ...a, spot: id }));
         setVerdict(null);
@@ -202,6 +237,7 @@ export function SceneLessonView({ lesson, progress, onProgress, start, onHome, n
   };
   const pickActor = (id: string) => {
     if (mode === 'guide' || mode === 'practice') setInfo({ kind: 'actor', id });
+    if (mode === 'practice') collect('actor', id);
   };
   const changeStage = (s: StageId) => {
     setStage(s);
@@ -336,7 +372,7 @@ export function SceneLessonView({ lesson, progress, onProgress, start, onHome, n
   }
 
   const infoBox =
-    info && mode !== 'test' ? (
+    info && mode === 'guide' ? (
       <p key={info.id} className="ov-info">
         {info.kind === 'spot' ? (
           <>
@@ -438,7 +474,9 @@ export function SceneLessonView({ lesson, progress, onProgress, start, onHome, n
           {g.need && !stepOk && <span className="ov-tag is-try">やってみよう</span>}
           {stepOk && <span className="ov-tag is-ok">できました</span>}
           <h2>{g.title}</h2>
-          <p>{stepOk ? g.done : g.say}</p>
+          <p>
+            <ClueText text={stepOk ? (g.done ?? '') : g.say} />
+          </p>
         </div>
         {g.last && (
           <button
@@ -494,7 +532,9 @@ export function SceneLessonView({ lesson, progress, onProgress, start, onHome, n
         <div>
           <p className="ov-theme">{m.theme}</p>
           <h2>{m.title}</h2>
-          <p className="ov-q">{m.q}</p>
+          <p className="ov-q">
+            <ClueText text={m.q} />
+          </p>
         </div>
         {hints > 0 && (
           <ol className="scene-hints">
@@ -608,6 +648,23 @@ export function SceneLessonView({ lesson, progress, onProgress, start, onHome, n
         <div className="side">
           <div className="side-guide">{card}</div>
           {infoBox && <div className="ov-clues scene-info">{infoBox}</div>}
+          {mode === 'practice' && (
+            <div className="ov-clues scene-info scene-clues" aria-live="polite">
+              <h3 className="scene-clues-title">
+                <span aria-hidden="true">🔍</span> 集めた手がかり
+              </h3>
+              {clues.length === 0 ? (
+                <p className="scene-clues-empty">絵の中の物や人を押すと、ここに手がかりがたまります。</p>
+              ) : (
+                clues.map((c, i) => (
+                  <div key={c.key} className={i === 0 ? 'ov-clue is-new' : 'ov-clue'}>
+                    <span>{c.name}</span>
+                    {c.text}
+                  </div>
+                ))
+              )}
+            </div>
+          )}
         </div>
       </main>
       {showTimeline && <Timeline value={stage} onChange={changeStage} />}
