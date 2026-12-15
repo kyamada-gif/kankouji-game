@@ -54,7 +54,7 @@ interface Props {
 
 const MIN_W = 260;
 const LENS_R = 110;
-const LENS_ZOOM = 3.5;
+const LENS_ZOOM = 2.5;
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
 
 function fit(v: View): View {
@@ -143,7 +143,7 @@ export function Scene(props: Props) {
   const [view, setView] = useState<View>({ x: 0, y: 0, w: W });
   const [size, setSize] = useState({ w: 1000, h: 750 });
   const [misses, setMisses] = useState<{ id: number; x: number; y: number }[]>([]);
-  const [lensOn, setLensOn] = useState(true);
+  const [lensOn, setLensOn] = useState(false);
   const [lens, setLens] = useState<{ sx: number; sy: number; x: number; y: number } | null>(null);
   const [hoverId, setHoverId] = useState<string | null>(null);
   const drag = useRef<{ sx: number; sy: number; view: View; k: number; moved: boolean; hazardId: string | null } | null>(null);
@@ -639,7 +639,7 @@ export function Scene(props: Props) {
             : mode === 'B'
               ? '危ないと思う人や物を押してください。'
               : 'トラックを押すと、荷物の中身と行き先が分かります。')}
-        ルーペで細部まで見えます。ドラッグで移動、ホイールで拡大。
+        ドラッグで移動、ホイールで拡大。細かい所は「ルーペ」で見られます。
       </p>
     </div>
   );
