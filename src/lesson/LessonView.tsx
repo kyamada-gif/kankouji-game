@@ -1,45 +1,35 @@
-import { useMemo, useState } from 'react';
-import { Scene } from '../components/Scene';
-import { Timeline } from '../components/Timeline';
-import { ACTORS } from '../data/actors';
-import { ROLES } from '../data/roles';
-import { STAGES } from '../data/stages';
+import { useState } from 'react';
 import { Helmet, Sparkles } from '../learn/Helmet';
 import { CLEAR_PASSES, PASS } from '../overview/content';
 import type { Progress } from '../overview/progress';
-import type { StageId } from '../types';
-import { spotById, spotText, spotsAt } from './spots';
-import type { SceneGuideStep, SceneQ } from './types';
+import type { Axis, Board, LessonContent, LessonQ, Mark, MarkLook } from './types';
 
-export type SceneMode = 'guide' | 'practice' | 'test' | 'result';
-
-interface Lesson {
-  chapter: number;
-  title: string;
-  guide: SceneGuideStep[];
-  missions: SceneQ[];
-  test: SceneQ[];
-}
+export type LessonMode = 'guide' | 'practice' | 'test' | 'result';
 
 interface Props {
-  lesson: Lesson;
+  chapter: number;
+  title: string;
+  content: LessonContent;
+  board: Board;
   progress: Progress;
   onProgress: (p: Progress) => void;
   /** 開いたときの画面と、演習の問題 */
-  start: { mode: SceneMode; mi?: number };
+  start: { mode: LessonMode; mi?: number };
   onHome: () => void;
   /** 次の章。最後の章なら null */
   next: { title: string; go: () => void } | null;
   /** ヘッダーに出す「今どこか」 */
-  onWhere: (where: { mode: SceneMode; count?: string }) => void;
+  onWhere: (where: { mode: LessonMode; count?: string }) => void;
 }
 
 interface Ans {
-  spot: string | null;
-  stage: StageId | null;
+  /** find：押した物 */
+  thing: string | null;
+  /** which：選んだ選択肢、when：決めた軸 */
+  pick: string | null;
   reason: number | null;
 }
-const blank = (): Ans => ({ spot: null, stage: null, reason: null });
+const blank = (): Ans => ({ thing: null, pick: null, reason: null });
 
 const shuffled = <T,>(xs: T[]) => {
   const a = [...xs];
@@ -51,7 +41,7 @@ const shuffled = <T,>(xs: T[]) => {
 };
 
 /** テーマごとに1問ずつ。理由の選択肢の順もまぜる */
-function pickTests(pool: SceneQ[]): SceneQ[] {
+function pickTests(pool: LessonQ[]): LessonQ[] {
   const themes = [...new Set(pool.map((t) => t.theme))];
   return themes.map((theme) => {
     const list = pool.filter((t) => t.theme === theme);
@@ -60,24 +50,6 @@ function pickTests(pool: SceneQ[]): SceneQ[] {
     const order = shuffled(t.reasons.map((_, i) => i));
     return { ...t, reasons: order.map((i) => t.reasons![i]), reasonAns: order.indexOf(t.reasonAns!) };
   });
-}
-
-const stageName = (s: StageId) => `${s}. ${STAGES[s - 1].name}`;
-const mainOk = (q: SceneQ, a: Ans) => (q.kind === 'find' ? a.spot === q.ans : a.stage === q.ans);
-function grade(q: SceneQ, a: Ans): 0 | 1 | 2 {
-  const main = mainOk(q, a);
-  const reason = !q.reasons || a.reason === q.reasonAns;
-  if (main && reason) return 2;
-  return main || (q.reasons && reason) ? 1 : 0;
-}
-const answered = (q: SceneQ, a: Ans) => (q.kind === 'find' ? !!a.spot : !!a.stage) && (!q.reasons || a.reason !== null);
-function answerText(q: SceneQ, a: Ans) {
-  const main = q.kind === 'find' ? (a.spot ? spotById(a.spot).name : '未回答') : a.stage ? stageName(a.stage) : '未回答';
-  return q.reasons ? `${main}\n${q.reasonQ} ${a.reason === null ? '未回答' : q.reasons[a.reason]}` : main;
-}
-function rightText(q: SceneQ) {
-  const main = q.kind === 'find' ? spotById(q.ans).name : stageName(q.ans);
-  return q.reasons ? `${main}\n${q.reasonQ} ${q.reasons[q.reasonAns!]}` : main;
 }
 
 /** 文中の「手がかり」を目立たせる */
@@ -103,13 +75,6 @@ interface Clue {
   hit: boolean;
 }
 
-/** 手がかりのキー（「id」か「id@時期」）から、物か人の名前 */
-function clueName(key: string) {
-  const id = key.split('@')[0];
-  const a = ACTORS.find((x) => x.id === id);
-  return a ? ROLES[a.role].short : spotById(id).name;
-}
-
 const MARK = [
   { mark: '×', cls: 'is-ng', label: '不正解' },
   { mark: '△', cls: 'is-half', label: '一部正解' },
@@ -117,84 +82,101 @@ const MARK = [
 ];
 
 /**
- * 現場の絵（断面図）の上で、ガイド・演習・確認テストを進める章。
- * 物を押すと説明が出て（演習まで）、答えは「物を押す」「時期を選ぶ」で答える
+ * 絵や図の上で、ガイド・演習・確認テストを進める章。
+ * 物を押すと説明や手がかりが出て（演習まで）、答えは「物を押す」「選ぶ」「軸を合わせる」で答える
  */
-export function SceneLessonView({ lesson, progress, onProgress, start, onHome, next, onWhere }: Props) {
-  const [mode, setModeRaw] = useState<SceneMode>(start.mode);
+export function LessonView({ chapter, title, content, board, progress, onProgress, start, onHome, next, onWhere }: Props) {
+  const { GUIDE: guide, MISSIONS: missions, TEST: pool } = content;
+  const firstOpen = () =>
+    Math.max(
+      0,
+      missions.findIndex((x) => !progress.cleared.includes(x.no)),
+    );
+
+  const [mode, setModeRaw] = useState<LessonMode>(start.mode);
   const [step, setStep] = useState(0);
   const [stepOk, setStepOk] = useState(false);
-  const [mi, setMi] = useState(
-    start.mi ??
-      Math.max(
-        0,
-        lesson.missions.findIndex((m) => !progress.cleared.includes(m.no)),
-      ),
-  );
+  const [mi, setMi] = useState(start.mi ?? firstOpen());
   const [ans, setAns] = useState<Ans>(blank);
-  const [info, setInfo] = useState<{ kind: 'spot' | 'actor'; id: string } | null>(null);
+  const [info, setInfo] = useState<string | null>(null);
   /** 演習で集めた手がかり。新しいものが上 */
   const [clues, setClues] = useState<Clue[]>([]);
   const [verdict, setVerdict] = useState<{ ok: boolean; text: string } | null>(null);
   const [hints, setHints] = useState(0);
   /** 判定で間違えた回数。ヒントは、間違えたあとにだけ出す */
   const [misses, setMisses] = useState(0);
-  const [tests, setTests] = useState<SceneQ[]>(() => (start.mode === 'test' ? pickTests(lesson.test) : []));
+  const [tests, setTests] = useState<LessonQ[]>(() => (start.mode === 'test' ? pickTests(pool) : []));
   const [qi, setQi] = useState(0);
   const [answers, setAnswers] = useState<Ans[]>(() => tests.map(blank));
   const [focusKey, setFocusKey] = useState('start');
+  /** 演習の途中でガイドを開いたときの、戻り先（答えや手がかりはそのまま残す） */
+  const [back, setBack] = useState<{ axis: Axis } | null>(null);
 
-  const g = lesson.guide[step];
-  const m = lesson.missions[mi];
+  const g = guide[step];
+  const m = missions[mi];
   const tq = tests[qi];
-  const q: SceneQ | null = mode === 'practice' ? m : mode === 'test' ? tq : null;
+  const q: LessonQ | null = mode === 'practice' ? m : mode === 'test' ? tq : null;
   const won = mode === 'practice' && !!verdict?.ok;
 
-  // 時期：ガイドはステップの時期、問題は問題の時期から始め、when の問題だけ自分で動かす
-  const [stage, setStage] = useState<StageId>(start.mode === 'guide' ? lesson.guide[0].stage : start.mode === 'practice' ? m.stage : (tests[0]?.stage ?? 1));
+  const [axis, setAxisRaw] = useState<Axis>(
+    start.mode === 'guide' ? guide[0].axis : start.mode === 'practice' ? m.axis : (tests[0]?.axis ?? board.axes[0].key),
+  );
   const focus = mode === 'guide' ? (g.focus ?? null) : null;
 
+  // ---------- 答えの判定 ----------
+  const optionsOf = (x: LessonQ) => (x.kind === 'which' ? (x.options ?? board.axes) : []);
+  const mainOk = (x: LessonQ, a: Ans) =>
+    x.kind === 'find'
+      ? !!a.thing && (a.thing === x.ans || !!x.alt?.includes(a.thing))
+      : x.kind === 'which'
+        ? a.pick === x.ans
+        : !!a.pick && board.match(a.pick, x.ans);
+  const grade = (x: LessonQ, a: Ans): 0 | 1 | 2 => {
+    const main = mainOk(x, a);
+    const reason = !x.reasons || a.reason === x.reasonAns;
+    if (main && reason) return 2;
+    return main || (x.reasons && reason) ? 1 : 0;
+  };
+  const answered = (x: LessonQ, a: Ans) => (x.kind === 'find' ? !!a.thing : !!a.pick) && (!x.reasons || a.reason !== null);
+  const mainText = (x: LessonQ, key: string | null) => {
+    if (!key) return '未回答';
+    if (x.kind === 'find') return board.name(key, x.axis);
+    if (x.kind === 'which') return optionsOf(x).find((o) => o.key === key)?.label ?? key;
+    return board.axisLabel(key);
+  };
+  const answerText = (x: LessonQ, a: Ans) => {
+    const main = mainText(x, x.kind === 'find' ? a.thing : a.pick);
+    return x.reasons ? `${main}\n${x.reasonQ} ${a.reason === null ? '未回答' : x.reasons[a.reason]}` : main;
+  };
+  const rightText = (x: LessonQ) => {
+    const main = mainText(x, x.ans);
+    return x.reasons ? `${main}\n${x.reasonQ} ${x.reasons[x.reasonAns!]}` : main;
+  };
+  const scoreOf = (ts: LessonQ[], as: Ans[]) => Math.round((ts.reduce((n, t, i) => n + grade(t, as[i]), 0) * 50) / ts.length);
+
   /** ヘッダーの「今どこか」。演習のクリア数はヘッダーの側で数える */
-  const where = (md: SceneMode, extra?: { qi?: number; tests?: SceneQ[] }) => {
+  const where = (md: LessonMode, extra?: { qi?: number; tests?: LessonQ[] }) => {
     const n = extra?.tests?.length ?? tests.length;
-    onWhere({
-      mode: md,
-      count: md === 'test' ? `${(extra?.qi ?? qi) + 1} / ${n} 問目` : undefined,
-    });
+    onWhere({ mode: md, count: md === 'test' ? `${(extra?.qi ?? qi) + 1} / ${n} 問目` : undefined });
   };
 
+  // ---------- 画面の行き来 ----------
   const goGuide = (i: number) => {
-    const s = lesson.guide[i];
+    const s = guide[i];
     setModeRaw('guide');
     setStep(i);
     setStepOk(false);
-    setStage(s.stage);
+    setAxisRaw(s.axis);
     setInfo(null);
     setFocusKey(`g${i}-${Date.now()}`);
     if (s.last && !progress.seen) onProgress({ ...progress, seen: true });
     where('guide');
   };
-  /** 演習の途中でガイドを開いたときの、戻り先（答えや手がかりはそのまま残す） */
-  const [back, setBack] = useState<{ stage: StageId } | null>(null);
-  const firstOpen = () =>
-    Math.max(
-      0,
-      lesson.missions.findIndex((x) => !progress.cleared.includes(x.no)),
-    );
   const openGuideFromPractice = () => {
-    setBack({ stage });
-    // 時期を当てる問題では答えが見えてしまうので、前に見ていたステップを開く。ほかは、その問題の時期のステップ
-    const at = lesson.guide.findIndex((x) => x.stage === m.stage);
+    setBack({ axis });
+    // 選ぶ問題（which）では答えが見えてしまうので、前に見ていたステップを開く。ほかは、その問題に合うステップ
+    const at = m.guide ?? guide.findIndex((x) => x.axis === m.axis);
     goGuide(m.kind === 'which' || at < 0 ? step : at);
-  };
-  const backToPractice = () => {
-    if (!back) return goMission(firstOpen());
-    setModeRaw('practice');
-    setStage(back.stage);
-    setInfo(null);
-    setBack(null);
-    setFocusKey(`b-${Date.now()}`);
-    where('practice');
   };
   const goMission = (i: number) => {
     setBack(null);
@@ -206,19 +188,28 @@ export function SceneLessonView({ lesson, progress, onProgress, start, onHome, n
     setVerdict(null);
     setHints(0);
     setMisses(0);
-    setStage(lesson.missions[i].stage);
+    setAxisRaw(missions[i].axis);
     setFocusKey(`m${i}-${Date.now()}`);
     where('practice');
   };
+  const backToPractice = () => {
+    if (!back) return goMission(firstOpen());
+    setModeRaw('practice');
+    setAxisRaw(back.axis);
+    setInfo(null);
+    setBack(null);
+    setFocusKey(`b-${Date.now()}`);
+    where('practice');
+  };
   const goTest = () => {
-    const picked = pickTests(lesson.test);
+    const picked = pickTests(pool);
     setModeRaw('test');
     setTests(picked);
     setAnswers(picked.map(blank));
     setQi(0);
     setAns(blank());
     setInfo(null);
-    setStage(picked[0].stage);
+    setAxisRaw(picked[0].axis);
     setFocusKey(`t-${Date.now()}`);
     where('test', { qi: 0, tests: picked });
   };
@@ -228,7 +219,7 @@ export function SceneLessonView({ lesson, progress, onProgress, start, onHome, n
     setAnswers(all);
     setQi(i);
     setAns(all[i]);
-    setStage(all[i].stage && tests[i].kind === 'when' ? all[i].stage! : tests[i].stage);
+    setAxisRaw(tests[i].kind === 'when' && all[i].pick ? all[i].pick! : tests[i].axis);
     setFocusKey(`t${i}-${Date.now()}`);
     where('test', { qi: i });
   };
@@ -241,46 +232,47 @@ export function SceneLessonView({ lesson, progress, onProgress, start, onHome, n
     where('result');
   };
 
-  // ---------- 絵の操作 ----------
-  const collect = (kind: 'spot' | 'actor', id: string) => {
-    // この問題の手がかりがあれば、そちらを出す。なければ、物や人のふつうの説明
-    const hitKey = m.clues?.[`${id}@${stage}`] !== undefined ? `${id}@${stage}` : m.clues?.[id] !== undefined ? id : null;
-    const c: Clue = hitKey
-      ? { key: hitKey, name: clueName(hitKey), text: m.clues![hitKey], hit: true }
-      : kind === 'spot'
-        ? { key: `${id}@${stage}`, name: spotById(id).name, text: spotText(spotById(id), stage), hit: false }
-        : (() => {
-            const a = ACTORS.find((x) => x.id === id)!;
-            return { key: id, name: ROLES[a.role].short, text: a.doing, hit: false };
-          })();
+  // ---------- 絵や図の操作 ----------
+  /** この問題の手がかりのうち、今の軸でこの物に当たるもの */
+  const clueKey = (id: string) =>
+    Object.keys(m.clues ?? {}).find((k) => {
+      const [kid, pat] = k.split('@');
+      return kid === id && (!pat || board.match(axis, pat));
+    }) ?? null;
+  const clueName = (key: string) => {
+    const [id, pat] = key.split('@');
+    return board.name(id, pat ?? m.axis);
+  };
+  const collect = (id: string) => {
+    // この問題の手がかりがあれば、そちらを出す。なければ、物のふつうの説明
+    const hk = clueKey(id);
+    const c: Clue = hk
+      ? { key: hk, name: clueName(hk), text: m.clues![hk], hit: true }
+      : { key: `${id}@${axis}`, name: board.name(id, axis), text: board.text(id, axis), hit: false };
     setClues((cs) => [c, ...cs.filter((x) => x.key !== c.key)]);
   };
-  const pickSpot = (id: string) => {
+  const pick = (id: string) => {
     if (mode === 'guide') {
-      setInfo({ kind: 'spot', id });
-      if (g.need && 'spot' in g.need && g.need.spot === id) setStepOk(true);
+      setInfo(id);
+      if (g.need && 'thing' in g.need && g.need.thing === id) setStepOk(true);
       return;
     }
     if (mode === 'practice') {
-      setInfo({ kind: 'spot', id });
-      collect('spot', id);
+      setInfo(id);
+      collect(id);
       if (won) return;
       if (m.kind === 'find') {
-        setAns((a) => ({ ...a, spot: id }));
+        setAns((a) => ({ ...a, thing: id }));
         setVerdict(null);
       }
       return;
     }
-    if (mode === 'test' && tq.kind === 'find') setAns((a) => ({ ...a, spot: id }));
+    if (mode === 'test' && tq.kind === 'find') setAns((a) => ({ ...a, thing: id }));
   };
-  const pickActor = (id: string) => {
-    if (mode === 'guide' || mode === 'practice') setInfo({ kind: 'actor', id });
-    if (mode === 'practice') collect('actor', id);
-  };
-  const changeStage = (s: StageId) => {
-    setStage(s);
+  const setAxis = (a: Axis) => {
+    setAxisRaw(a);
     setInfo(null);
-    if (mode === 'guide' && g.need && 'stage' in g.need && g.need.stage === s) setStepOk(true);
+    if (mode === 'guide' && g.need && 'axis' in g.need && board.match(a, g.need.axis)) setStepOk(true);
   };
 
   const miss = (v: { ok: false; text: string }) => {
@@ -293,40 +285,36 @@ export function SceneLessonView({ lesson, progress, onProgress, start, onHome, n
         ok: false,
         text:
           m.kind === 'find'
-            ? '絵の中の物を押して、答えを選んでください。'
+            ? `${board.place}の中の物を押して、答えを選んでください。`
             : m.kind === 'which'
-              ? '下から時期を1つ選んでください。'
-              : '時期の列を動かして、「この時期で決める」を押してください。',
+              ? '選択肢から1つ選んでください。'
+              : `${board.axisWord}を合わせて、「この${board.axisWord}で決める」を押してください。`,
       });
     if (!mainOk(m, ans)) {
-      const key = m.kind === 'find' ? ans.spot! : String(ans.stage);
-      return miss({ ok: false, text: m.ng?.[key] ?? 'もう一度、絵をよく見てみよう。ヒントも使えます。' });
+      const key = m.kind === 'find' ? ans.thing! : ans.pick!;
+      return miss({ ok: false, text: m.ng?.[key] ?? `もう一度、${board.place}をよく見て、手がかりを探してみよう。` });
     }
     if (m.reasons && ans.reason !== m.reasonAns) return miss({ ok: false, text: `答えは合っています。「${m.reasonQ}」を、もう一度考えてみよう。` });
     if (!progress.cleared.includes(m.no)) onProgress({ ...progress, cleared: [...progress.cleared, m.no] });
     setVerdict({ ok: true, text: m.ok });
   };
 
-  // ---------- 絵の上の丸印 ----------
-  const here = useMemo(() => spotsAt(stage), [stage]);
-  const at = (id: string) => here.find((s) => s.id === id);
-  const marks: { id: string; x: number; y: number; r: number; look: 'need' | 'sel' | 'show'; label?: string }[] = [];
-  const mark = (id: string, look: 'need' | 'sel' | 'show', label = true) => {
-    const p = at(id);
-    if (p && !marks.some((x) => x.id === id)) marks.push({ ...p, look, label: label ? spotById(id).name : undefined });
+  // ---------- 丸印 ----------
+  const marks: Mark[] = [];
+  const mark = (id: string | null | undefined, look: MarkLook, label = true) => {
+    if (id && !marks.some((x) => x.id === id)) marks.push({ id, look, label });
   };
   if (mode === 'guide') {
-    if (info?.kind === 'spot') mark(info.id, 'sel');
-    if (g.need && 'spot' in g.need && !stepOk) mark(g.need.spot, 'need', false);
+    mark(info, 'sel');
+    if (g.need && 'thing' in g.need && !stepOk) mark(g.need.thing, 'need', false);
     g.show?.forEach((id) => mark(id, 'show'));
   } else if (mode === 'practice') {
     if (won && m.kind === 'find') mark(m.ans, 'sel');
-    if (ans.spot) mark(ans.spot, 'sel');
-    if (info?.kind === 'spot') mark(info.id, 'sel');
-  } else if (mode === 'test' && ans.spot) mark(ans.spot, 'sel', false);
+    mark(ans.thing, 'sel');
+    mark(info, 'sel');
+  } else if (mode === 'test') mark(ans.thing, 'sel', false);
 
-  const actors = ACTORS.filter((a) => a.stage === stage);
-  const showTimeline = mode === 'guide' || (q !== null && q.kind === 'when');
+  const axisOpen = mode === 'guide' || (q !== null && (q.kind === 'when' || (q.kind === 'find' && !!q.open)));
 
   if (mode === 'result') {
     const score = scoreOf(tests, answers);
@@ -334,6 +322,7 @@ export function SceneLessonView({ lesson, progress, onProgress, start, onHome, n
     const passes = progress.passes;
     const cleared = passes >= CLEAR_PASSES;
     const justCleared = passed && passes === CLEAR_PASSES;
+    const per = Math.round(100 / tests.length);
     return (
       <main className="ov ov-result">
         {justCleared && (
@@ -343,9 +332,9 @@ export function SceneLessonView({ lesson, progress, onProgress, start, onHome, n
               <Sparkles />
             </span>
             <div>
-              <h2>{lesson.chapter + 1}章クリア</h2>
+              <h2>{chapter + 1}章クリア</h2>
               <p>
-                確認テストに{CLEAR_PASSES}回合格しました。ホームの「{lesson.title}」にヘルメットがつきます。
+                確認テストに{CLEAR_PASSES}回合格しました。ホームの「{title}」にヘルメットがつきます。
               </p>
             </div>
           </section>
@@ -353,7 +342,9 @@ export function SceneLessonView({ lesson, progress, onProgress, start, onHome, n
         <header>
           <h2>{passed ? '合格です' : 'もう少しです'}</h2>
           <strong>{score} 点</strong>
-          <span className="ov-theme">合格は{PASS}点から（◎ 20点、△ 10点）</span>
+          <span className="ov-theme">
+            合格は{PASS}点から（◎ {per}点、△ {Math.round(per / 2)}点）
+          </span>
           <span className="ov-passes" aria-label={`合格 ${Math.min(passes, CLEAR_PASSES)} / ${CLEAR_PASSES} 回`}>
             {Array.from({ length: CLEAR_PASSES }, (_, i) => (
               <i key={i} className={i < passes ? 'is-on' : undefined} />
@@ -372,7 +363,7 @@ export function SceneLessonView({ lesson, progress, onProgress, start, onHome, n
                 {t.theme}
               </h3>
               <p className="ov-theme">
-                {t.kind === 'which' ? `（${stageName(t.stage)}の絵）` : ''}
+                {t.kind === 'which' && board.axes === (t.options ?? board.axes) ? `（${board.axisLabel(t.axis)}の${board.place}）` : ''}
                 {t.q}
               </p>
               <p className="ov-q">
@@ -388,9 +379,9 @@ export function SceneLessonView({ lesson, progress, onProgress, start, onHome, n
                 </p>
               )}
               <p>{t.ok}</p>
-              {gr < 2 && (
+              {gr < 2 && missions[t.no] && (
                 <button type="button" className="ov-btn" onClick={() => goMission(t.no)}>
-                  演習 {lesson.missions[t.no].no} で見直す
+                  演習 {missions[t.no].no} で見直す
                 </button>
               )}
             </section>
@@ -403,7 +394,7 @@ export function SceneLessonView({ lesson, progress, onProgress, start, onHome, n
             </button>
           )}
           <button type="button" className={cleared ? 'ov-btn' : 'primary'} onClick={goTest}>
-            {cleared ? 'もう一度受ける' : `次の5問を受ける（あと${CLEAR_PASSES - passes}回の合格でクリア）`}
+            {cleared ? 'もう一度受ける' : `次の${tests.length}問を受ける（あと${CLEAR_PASSES - passes}回の合格でクリア）`}
           </button>
           <button type="button" className="ov-btn" onClick={onHome}>
             ホームに戻る
@@ -415,20 +406,10 @@ export function SceneLessonView({ lesson, progress, onProgress, start, onHome, n
 
   const infoBox =
     info && mode === 'guide' ? (
-      <p key={info.id} className="ov-info">
-        {info.kind === 'spot' ? (
-          <>
-            <strong>{spotById(info.id).name}</strong>
-            {'　'}
-            {spotText(spotById(info.id), stage)}
-          </>
-        ) : (
-          <>
-            <strong>{ROLES[ACTORS.find((a) => a.id === info.id)!.role].short}</strong>
-            {'　'}
-            {ACTORS.find((a) => a.id === info.id)!.doing}
-          </>
-        )}
+      <p key={info} className="ov-info">
+        <strong>{board.name(info, axis)}</strong>
+        {'　'}
+        {board.text(info, axis)}
       </p>
     ) : null;
 
@@ -455,40 +436,44 @@ export function SceneLessonView({ lesson, progress, onProgress, start, onHome, n
   const answerParts = q && (
     <div className="ov-answer">
       {q.kind === 'which' && (
-        <div className="scene-stages" role="group" aria-label="時期">
-          {STAGES.map((s) => (
+        <div className="scene-stages" role="group" aria-label="選択肢">
+          {optionsOf(q).map((o) => (
             <button
-              key={s.id}
+              key={o.key}
               type="button"
               className="ov-reason"
-              aria-pressed={ans.stage === s.id}
+              aria-pressed={ans.pick === o.key}
               onClick={() => {
-                setAns((a) => ({ ...a, stage: s.id }));
+                setAns((a) => ({ ...a, pick: o.key }));
                 setVerdict(null);
               }}
             >
-              {stageName(s.id)}
+              {o.label}
             </button>
           ))}
         </div>
       )}
       {q.kind === 'find' && (
         <p className="ov-answer-picks">
-          {ans.spot ? `選んだ物：${mode === 'test' ? '絵の中の丸の所' : spotById(ans.spot).name}` : '絵の中の物を押して選んでください'}
+          {ans.thing
+            ? `選んだ物：${mode === 'test' ? `${board.place}の中の丸の所` : board.name(ans.thing, axis)}`
+            : `${board.place}の中の物を押して選んでください`}
         </p>
       )}
       {q.kind === 'when' && (
         <>
-          <p className="ov-answer-picks">{ans.stage ? `決めた時期：${stageName(ans.stage)}` : '下の時期の列を動かして、決めてください'}</p>
+          <p className="ov-answer-picks">
+            {ans.pick ? `決めた${board.axisWord}：${board.axisLabel(ans.pick)}` : `${board.axisWord}を合わせて、決めてください`}
+          </p>
           <button
             type="button"
             className="ov-btn"
             onClick={() => {
-              setAns((a) => ({ ...a, stage }));
+              setAns((a) => ({ ...a, pick: axis }));
               setVerdict(null);
             }}
           >
-            この時期（{stageName(stage)}）で決める
+            この{board.axisWord}（{board.axisLabel(axis)}）で決める
           </button>
         </>
       )}
@@ -515,7 +500,7 @@ export function SceneLessonView({ lesson, progress, onProgress, start, onHome, n
       <div className="ov-card">
         {(back || progress.seen) && tabs}
         <div className="ov-bars">
-          {lesson.guide.map((x, i) => (
+          {guide.map((x, i) => (
             <button
               key={x.title}
               type="button"
@@ -562,12 +547,12 @@ export function SceneLessonView({ lesson, progress, onProgress, start, onHome, n
       </div>
     );
   } else if (mode === 'practice') {
-    const all = lesson.missions.every((x) => progress.cleared.includes(x.no));
+    const all = missions.every((x) => progress.cleared.includes(x.no));
     card = (
       <div className="ov-card">
         {tabs}
         <div className="ov-chips">
-          {lesson.missions.map((x, i) => (
+          {missions.map((x, i) => (
             <button
               key={x.no}
               type="button"
@@ -626,7 +611,7 @@ export function SceneLessonView({ lesson, progress, onProgress, start, onHome, n
                 })}
               </div>
             )}
-            {won && mi < lesson.missions.length - 1 && (
+            {won && mi < missions.length - 1 && (
               <button type="button" className="primary" onClick={() => goMission(mi + 1)}>
                 次の問題へ
               </button>
@@ -636,7 +621,7 @@ export function SceneLessonView({ lesson, progress, onProgress, start, onHome, n
                 <p>
                   <strong>演習は全問クリアです。確認テストを受けられます。</strong>
                 </p>
-                <button type="button" className={mi < lesson.missions.length - 1 ? 'ov-btn' : 'primary'} onClick={goTest}>
+                <button type="button" className={mi < missions.length - 1 ? 'ov-btn' : 'primary'} onClick={goTest}>
                   確認テストを受ける
                 </button>
               </>
@@ -686,85 +671,65 @@ export function SceneLessonView({ lesson, progress, onProgress, start, onHome, n
     );
   }
 
-  return (
+  const side = (
     <>
-      <main className="stage-area scene-lesson">
-        <Scene
-          mode="A"
-          stage={STAGES[stage - 1]}
-          actors={actors}
-          trucks={[]}
-          hazards={[]}
-          found={EMPTY}
-          reveal={false}
-          editing={false}
-          selectedId={info?.kind === 'actor' ? info.id : null}
-          flow={null}
-          focus={focus}
-          focusKey={focusKey}
-          quizTags={EMPTY}
-          spots={here}
-          spotMarks={marks}
-          onSpot={pickSpot}
-          onHit={() => {}}
-          onPickActor={pickActor}
-          onPickTruck={() => {}}
-          onSelect={() => {}}
-          onMove={() => {}}
-          hint={mode === 'test' ? '絵の中の物を押して答えます。' : '絵の中の物や人を押すと、説明が出ます。'}
-        />
-        <div className="side">
-          <div className="side-guide">{card}</div>
-          {infoBox && <div className="ov-clues scene-info">{infoBox}</div>}
-          {mode === 'practice' && (
-            <div className="ov-clues scene-info scene-clues" aria-live="polite">
-              <h3 className="scene-clues-title">
-                <span aria-hidden="true">🔍</span> 集めた手がかり
-                {m.clues && (
-                  // 見つけた数は数字で出さず、丸の色だけで「まだありそう」を感じさせる
-                  <span className="scene-clue-dots" aria-hidden="true">
-                    {Object.keys(m.clues).map((key) => (
-                      <i key={key} className={clues.some((c) => c.key === key) ? 'is-on' : undefined} />
-                    ))}
-                  </span>
-                )}
-              </h3>
-              {clues.length === 0 ? (
-                <p className="scene-clues-empty">絵の中の物や人を押して、手がかりを探そう。</p>
-              ) : (
-                <>
-                  {clues
-                    .filter((c) => c.hit)
-                    .map((c) => (
-                      <div key={c.key} className={c === clues[0] ? 'ov-clue is-hit is-new' : 'ov-clue is-hit'}>
-                        <span>
-                          <b className="scene-clue-tag">手がかり</b>
-                          {c.name}
-                        </span>
-                        {c.text}
-                      </div>
-                    ))}
-                  {clues
-                    .filter((c) => !c.hit)
-                    .map((c) => (
-                      <div key={c.key} className={c === clues[0] ? 'ov-clue is-memo is-new' : 'ov-clue is-memo'}>
-                        <span>{c.name}</span>
-                        {c.text}
-                      </div>
-                    ))}
-                </>
-              )}
-            </div>
+      <div className="side-guide">{card}</div>
+      {infoBox && <div className="ov-clues scene-info">{infoBox}</div>}
+      {mode === 'practice' && (
+        <div className="ov-clues scene-info scene-clues" aria-live="polite">
+          <h3 className="scene-clues-title">
+            <span aria-hidden="true">🔍</span> 集めた手がかり
+            {m.clues && (
+              // 見つけた数は数字で出さず、丸の色だけで「まだありそう」を感じさせる
+              <span className="scene-clue-dots" aria-hidden="true">
+                {Object.keys(m.clues).map((key) => (
+                  <i key={key} className={clues.some((c) => c.key === key) ? 'is-on' : undefined} />
+                ))}
+              </span>
+            )}
+          </h3>
+          {clues.length === 0 ? (
+            <p className="scene-clues-empty">{board.place}の中の物や人を押して、手がかりを探そう。</p>
+          ) : (
+            <>
+              {clues
+                .filter((c) => c.hit)
+                .map((c) => (
+                  <div key={c.key} className={c === clues[0] ? 'ov-clue is-hit is-new' : 'ov-clue is-hit'}>
+                    <span>
+                      <b className="scene-clue-tag">手がかり</b>
+                      {c.name}
+                    </span>
+                    {c.text}
+                  </div>
+                ))}
+              {clues
+                .filter((c) => !c.hit)
+                .map((c) => (
+                  <div key={c.key} className={c === clues[0] ? 'ov-clue is-memo is-new' : 'ov-clue is-memo'}>
+                    <span>{c.name}</span>
+                    {c.text}
+                  </div>
+                ))}
+            </>
           )}
         </div>
-      </main>
-      {showTimeline && <Timeline value={stage} onChange={changeStage} />}
+      )}
     </>
   );
-}
 
-const EMPTY = new Set<string>();
-
-function scoreOf(tests: SceneQ[], answers: Ans[]) {
-  return Math.round((tests.reduce((n, t, i) => n + grade(t, answers[i]), 0) * 50) / tests.length);
+  const View = board.View;
+  return (
+    <View
+      axis={axis}
+      setAxis={setAxis}
+      axisOpen={axisOpen}
+      marks={marks}
+      onPick={pick}
+      focus={focus}
+      focusKey={focusKey}
+      hint={mode === 'test' ? `${board.place}の中の物を押して答えます。` : `${board.place}の中の物や人を押すと、説明が出ます。`}
+      side={side}
+    />
+  );
 }

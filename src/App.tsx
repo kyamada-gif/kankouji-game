@@ -23,9 +23,9 @@ import { accessFor } from "./learn/unlock";
 import { SideCoach, SideFree } from "./learn/Coach";
 import { SiteCard } from "./learn/SiteCard";
 import { SITE_TASKS } from "./learn/siteTasks";
-import type { SceneMode } from "./sceneLesson/SceneLessonView";
-import { SceneLessonView } from "./sceneLesson/SceneLessonView";
-import * as STAGES_SCENE from "./sceneLesson/stagesScene";
+import type { LessonMode } from "./lesson/LessonView";
+import { LessonView } from "./lesson/LessonView";
+import { LESSONS } from "./lesson/registry";
 import { RoleQuiz } from "./components/RoleQuiz";
 import type { QuizResult } from "./learn/quiz";
 import { quizKey, quizRoles } from "./learn/quiz";
@@ -144,18 +144,18 @@ export default function App() {
   const setCur = actOn(ovAt);
 
   // 現場の絵で学ぶ章（今は3章だけ）。ガイド・演習・確認テストを断面図の上で進める
-  const SCENE_CHAPTERS: Record<number, typeof STAGES_SCENE> = { 2: STAGES_SCENE };
+  const SCENE_CHAPTERS = LESSONS;
   const [scene, setScene] = useState<{
     chapter: number;
-    mode: SceneMode;
+    mode: LessonMode;
     mi?: number;
     key: string;
   } | null>(null);
   const [sceneWhere, setSceneWhere] = useState<{
-    mode: SceneMode;
+    mode: LessonMode;
     count?: string;
   }>({ mode: "guide" });
-  const openScene = (chapter: number, mode: SceneMode, mi?: number) => {
+  const openScene = (chapter: number, mode: LessonMode, mi?: number) => {
     setTour(null);
     setCurrent(null);
     setSite(null);
@@ -497,7 +497,7 @@ export default function App() {
                 {(sceneWhere.count || sceneWhere.mode === "practice") && (
                   <span className="where-count">
                     {sceneWhere.mode === "practice"
-                      ? `クリア ${ovs[scene.chapter].progress.cleared.length} / ${SCENE_CHAPTERS[scene.chapter].MISSIONS.length}`
+                      ? `クリア ${ovs[scene.chapter].progress.cleared.length} / ${SCENE_CHAPTERS[scene.chapter]!.content.MISSIONS.length}`
                       : sceneWhere.count}
                   </span>
                 )}
@@ -614,15 +614,12 @@ export default function App() {
           onHome={goHome}
         />
       ) : screen === "scene" && scene ? (
-        <SceneLessonView
+        <LessonView
           key={scene.key}
-          lesson={{
-            chapter: scene.chapter,
-            title: CHAPTERS[scene.chapter].title,
-            guide: SCENE_CHAPTERS[scene.chapter].GUIDE,
-            missions: SCENE_CHAPTERS[scene.chapter].MISSIONS,
-            test: SCENE_CHAPTERS[scene.chapter].TEST,
-          }}
+          chapter={scene.chapter}
+          title={CHAPTERS[scene.chapter].title}
+          content={SCENE_CHAPTERS[scene.chapter]!.content}
+          board={SCENE_CHAPTERS[scene.chapter]!.board}
           progress={ovs[scene.chapter].progress}
           onProgress={(p) =>
             actOn(scene.chapter)((s) => ({ ...s, progress: p }))
