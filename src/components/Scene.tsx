@@ -273,6 +273,9 @@ export function Scene(props: Props) {
       } else {
         const hz = nearestHazard(p.x, p.y);
         if (hz) return props.onHit(hz.id);
+        // 章の演習では、危険さがしの絵でも人を押せる（手がかりを聞く）
+        const a = hitActor(actors, p.x, p.y);
+        if (a) return props.onPickActor(a.id);
       }
     }
     if (props.onSpot && props.spots) {
