@@ -235,10 +235,13 @@ export function LessonView({ chapter, title, content, board, progress, onProgres
   // ---------- 絵や図の操作 ----------
   /** この問題の手がかりのうち、今の軸でこの物に当たるもの */
   const clueKey = (id: string) =>
-    Object.keys(m.clues ?? {}).find((k) => {
-      const [kid, pat] = k.split('@');
-      return kid === id && (!pat || board.match(axis, pat));
-    }) ?? null;
+    // 「id@軸」の手がかりを、軸のない手がかりより先に見る
+    Object.keys(m.clues ?? {})
+      .sort((x, y) => Number(y.includes('@')) - Number(x.includes('@')))
+      .find((k) => {
+        const [kid, pat] = k.split('@');
+        return kid === id && (!pat || board.match(axis, pat));
+      }) ?? null;
   const clueName = (key: string) => {
     const [id, pat] = key.split('@');
     return board.name(id, pat ?? m.axis);
@@ -285,7 +288,7 @@ export function LessonView({ chapter, title, content, board, progress, onProgres
         ok: false,
         text:
           m.kind === 'find'
-            ? `${board.place}の中の物を押して、答えを選んでください。`
+            ? `${board.place}の中の${board.thingWord}を押して、答えを選んでください。`
             : m.kind === 'which'
               ? '選択肢から1つ選んでください。'
               : `${board.axisWord}を合わせて、「この${board.axisWord}で決める」を押してください。`,
@@ -458,7 +461,7 @@ export function LessonView({ chapter, title, content, board, progress, onProgres
         <p className="ov-answer-picks">
           {ans.thing
             ? `選んだ物：${mode === 'test' ? `${board.place}の中の丸の所` : board.name(ans.thing, axis)}`
-            : `${board.place}の中の物を押して選んでください`}
+            : `${board.place}の中の${board.thingWord}を押して選んでください`}
         </p>
       )}
       {q.kind === 'when' && (
@@ -690,7 +693,7 @@ export function LessonView({ chapter, title, content, board, progress, onProgres
             )}
           </h3>
           {clues.length === 0 ? (
-            <p className="scene-clues-empty">{board.place}の中の物や人を押して、手がかりを探そう。</p>
+            <p className="scene-clues-empty">{board.place}の中の{board.thingWord}を押して、手がかりを探そう。</p>
           ) : (
             <>
               {clues
@@ -729,7 +732,7 @@ export function LessonView({ chapter, title, content, board, progress, onProgres
       onPick={pick}
       focus={focus}
       focusKey={focusKey}
-      hint={mode === 'test' ? `${board.place}の中の物を押して答えます。` : `${board.place}の中の物や人を押すと、説明が出ます。`}
+      hint={mode === 'test' ? `${board.place}の中の${board.thingWord}を押して答えます。` : `${board.place}の中の${board.thingWord}を押すと、説明が出ます。`}
       side={side}
     />
   );

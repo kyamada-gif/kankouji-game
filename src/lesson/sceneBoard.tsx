@@ -113,6 +113,7 @@ export function sceneBoard(mode: SceneMode = 'A'): Board {
   return {
     axisWord: '時期',
     place: '絵',
+    thingWord: '物や人',
     axes: STAGES.map((st) => ({ key: String(st.id), label: stageName(st.id) })),
     axisLabel: (a) => stageName(stageOf(a)),
     match: (a, p) => p === '*' || a === p,

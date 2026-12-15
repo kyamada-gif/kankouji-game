@@ -93,6 +93,8 @@ export interface Board {
   axisWord: string;
   /** 「絵」「図」 */
   place: string;
+  /** 押せる物の呼び名（「物や人」「箱」） */
+  thingWord: string;
   /** which の問題の、ふだんの選択肢 */
   axes: { key: string; label: string }[];
   axisLabel: (a: Axis) => string;

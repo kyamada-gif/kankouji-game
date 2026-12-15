@@ -130,6 +130,7 @@ export function industryBoard(controls: IndControl[], flows: FlowType[] = ['none
   return {
     axisWord: '表示',
     place: '図',
+    thingWord: '箱',
     axes: flows.filter((f) => f !== 'none').map((f) => ({ key: ind({ flow: f }), label: FLOW_WORD[f] })),
     axisLabel: label,
     match: (a, p) => {
