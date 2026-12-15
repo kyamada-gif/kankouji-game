@@ -292,7 +292,8 @@ export function LessonView({ chapter, title, content, board, progress, onProgres
       });
     if (!mainOk(m, ans)) {
       const key = m.kind === 'find' ? ans.thing! : ans.pick!;
-      return miss({ ok: false, text: m.ng?.[key] ?? `もう一度、${board.place}をよく見て、手がかりを探してみよう。` });
+      const ng = m.ng?.[key] ?? (m.kind === 'when' ? Object.entries(m.ng ?? {}).find(([k]) => board.match(key, k))?.[1] : undefined);
+      return miss({ ok: false, text: ng ?? `もう一度、${board.place}をよく見て、手がかりを探してみよう。` });
     }
     if (m.reasons && ans.reason !== m.reasonAns) return miss({ ok: false, text: `答えは合っています。「${m.reasonQ}」を、もう一度考えてみよう。` });
     if (!progress.cleared.includes(m.no)) onProgress({ ...progress, cleared: [...progress.cleared, m.no] });

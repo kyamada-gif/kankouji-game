@@ -13,6 +13,10 @@ interface Props {
   highlight: Highlight | null;
   selectedLayer: LayerId | null;
   onPickLayer: (id: LayerId) => void;
+  /** 箱を1つずつ押す（章の演習）。あれば、層ではなく箱を返す */
+  onPickNode?: (id: NodeId) => void;
+  /** 箱の丸印。need は押してほしい箱（点滅）、sel は選んだ箱、show は見せたい箱 */
+  marks?: { id: string; look: 'need' | 'sel' | 'show' }[];
 }
 
 const ALL: NodeId[] = ['owner', 'designer', 'gc', 'gc2', 'arch', 'mech', 'elec', 'archSub', 'piping', 'ductco', 'elecSub', 'crArch', 'crPipe', 'crDuct', 'crElec', 'maker', 'trader', 'dispatch'];
@@ -94,7 +98,7 @@ function EdgeView({ e, pos, color }: { e: Edge; pos: Partial<Record<NodeId, P>>;
   );
 }
 
-export function Diagram({ method, flow, dispatchTo, highlight, selectedLayer, onPickLayer }: Props) {
+export function Diagram({ method, flow, dispatchTo, highlight, selectedLayer, onPickLayer, onPickNode, marks }: Props) {
   const pos = POSITIONS[method] as Partial<Record<NodeId, P>>;
   const color = FLOWS.find((f) => f.id === flow)!.color;
   const edges = edgesFor(flow, method, dispatchTo);
@@ -127,7 +131,7 @@ export function Diagram({ method, flow, dispatchTo, highlight, selectedLayer, on
       {BANDS.map((b, i) => {
         const lit = hl?.layers?.includes(b.id) || selectedLayer === b.id;
         return (
-          <g key={b.id} className="ind-band" onClick={() => onPickLayer(b.id)}>
+          <g key={b.id} className="ind-band" onClick={() => !onPickNode && onPickLayer(b.id)}>
             <rect x={0} y={b.y0} width={SIDE.x0 - 10} height={b.y1 - b.y0} fill={lit ? '#fff3c4' : i % 2 ? '#f1efe9' : '#e9e6df'} />
             <text x={18} y={b.y0 + 17} fontSize={14} fontWeight={700} fill="#1d2024" fontFamily={FONT}>
               {i + 1}. {b.label}
@@ -200,15 +204,29 @@ export function Diagram({ method, flow, dispatchTo, highlight, selectedLayer, on
         const { title, sub } = nodeLabel(id, method);
         const layer = NODE_LAYER[id];
         const mechLike = id === 'mech' || id === 'piping' || id === 'ductco' || id === 'crPipe' || id === 'crDuct';
-        const lit = hl?.nodes?.includes(id) || hl?.badges?.some((b) => b.node === id) || selectedLayer === layer;
+        const mk = marks?.find((x) => x.id === id);
+        const lit = hl?.nodes?.includes(id) || hl?.badges?.some((b) => b.node === id) || selectedLayer === layer || mk?.look === 'show';
         const badge = hl?.badges?.find((b) => b.node === id);
         return (
           <g
             key={id}
             className="ind-node"
             style={{ transform: `translate(${at[0]}px, ${at[1]}px)`, opacity: shown ? 1 : 0, pointerEvents: shown ? 'auto' : 'none' } as CSSProperties}
-            onClick={() => onPickLayer(layer)}
+            onClick={() => (onPickNode ? onPickNode(id) : onPickLayer(layer))}
           >
+            {mk && mk.look !== 'show' && (
+              <rect
+                className={mk.look === 'need' ? 'spot-need' : undefined}
+                x={-NODE_W / 2 - 7}
+                y={-NODE_H / 2 - 7}
+                width={NODE_W + 14}
+                height={NODE_H + 14}
+                rx={12}
+                fill="none"
+                stroke={mk.look === 'need' ? '#4d8cff' : '#f2b705'}
+                strokeWidth={5}
+              />
+            )}
             <rect
               x={-NODE_W / 2}
               y={-NODE_H / 2}

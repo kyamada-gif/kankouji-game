@@ -2951,7 +2951,8 @@ button.ghost:disabled {
   margin-top: 10px;
 }
 
-.spot-need circle:last-of-type {
+.spot-need circle:last-of-type,
+rect.spot-need {
   animation: spot-need 1.2s ease-in-out infinite;
 }
 
@@ -2963,7 +2964,8 @@ button.ghost:disabled {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .spot-need circle:last-of-type {
+  .spot-need circle:last-of-type,
+  rect.spot-need {
     animation: none;
   }
 }

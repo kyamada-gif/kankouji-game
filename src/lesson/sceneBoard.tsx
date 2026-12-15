@@ -47,7 +47,7 @@ function textOf(id: string, a: string) {
 }
 
 /** 丸印を置く場所（シーン座標の中心と半径） */
-function posOf(id: string, s: StageId): { x: number; y: number; r: number } | null {
+export function posOf(id: string, s: StageId): { x: number; y: number; r: number } | null {
   const spot = spotsAt(s).find((x) => x.id === id);
   if (spot) return spot;
   const actor = ACTORS.find((x) => x.id === id && x.stage === s);
